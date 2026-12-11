@@ -37,7 +37,7 @@ target_compile_definitions(GranularDiSynthCore INTERFACE
 # Plugin: VST3 + AU + Standalone
 # ---------------------------------------------------------------------------
 juce_add_plugin(GranularDiSynthPlugin
-    PRODUCT_NAME "Granular-DI-Synth"
+    PRODUCT_NAME "Pad-O-Matic"
     COMPANY_NAME "Gary A. Newsome"
     BUNDLE_ID "com.granulardisynth.plugin"
     PLUGIN_MANUFACTURER_CODE Gnws

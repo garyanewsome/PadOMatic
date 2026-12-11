@@ -29,7 +29,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "Granular-DI-Synth"; }
+    const juce::String getName() const override { return "Pad-O-Matic"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -44,7 +44,7 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
-    // --- Granular-DI-Synth-specific API, used by the editor -------------
+    // --- Pad-O-Matic-specific API, used by the editor -------------
 
     // Loads a sample from disk (never on the audio thread), mixes it to mono,
     // auto-detects its root pitch, and atomically publishes it to the

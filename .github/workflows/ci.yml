@@ -63,14 +63,14 @@ jobs:
       - name: Package artifacts
         run: |
           cd build/GranularDiSynthPlugin_artefacts/Release
-          ditto -c -k --sequesterRsrc VST3/Granular-DI-Synth.vst3 Granular-DI-Synth-macOS-VST3.zip
-          ditto -c -k --sequesterRsrc AU/Granular-DI-Synth.component Granular-DI-Synth-macOS-AU.zip
-          ditto -c -k --sequesterRsrc Standalone/Granular-DI-Synth.app Granular-DI-Synth-macOS-Standalone.zip
+          ditto -c -k --sequesterRsrc VST3/Pad-O-Matic.vst3 Pad-O-Matic-macOS-VST3.zip
+          ditto -c -k --sequesterRsrc AU/Pad-O-Matic.component Pad-O-Matic-macOS-AU.zip
+          ditto -c -k --sequesterRsrc Standalone/Pad-O-Matic.app Pad-O-Matic-macOS-Standalone.zip
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            build/GranularDiSynthPlugin_artefacts/Release/Granular-DI-Synth-macOS-VST3.zip
-            build/GranularDiSynthPlugin_artefacts/Release/Granular-DI-Synth-macOS-AU.zip
-            build/GranularDiSynthPlugin_artefacts/Release/Granular-DI-Synth-macOS-Standalone.zip
+            build/GranularDiSynthPlugin_artefacts/Release/Pad-O-Matic-macOS-VST3.zip
+            build/GranularDiSynthPlugin_artefacts/Release/Pad-O-Matic-macOS-AU.zip
+            build/GranularDiSynthPlugin_artefacts/Release/Pad-O-Matic-macOS-Standalone.zip

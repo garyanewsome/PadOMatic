@@ -126,8 +126,8 @@ void GranularDiSynthAudioProcessorEditor::paint (juce::Graphics& g)
     paintFaceplate (g, faceplate.toFloat());
 
     g.setColour (VintageLookAndFeel::cream);
-    g.setFont (juce::FontOptions ("Georgia", 22.0f, juce::Font::italic));
-    g.drawFittedText ("Granular-DI-Synth", getLocalBounds().removeFromTop (36), juce::Justification::centred, 1);
+    g.setFont (juce::FontOptions ("Georgia", 26.0f, juce::Font::italic | juce::Font::bold));
+    g.drawFittedText ("Pad-O-Matic", getLocalBounds().removeFromTop (36), juce::Justification::centred, 1);
 }
 
 // Brushed aluminium, screwed on at the corners.

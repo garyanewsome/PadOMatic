@@ -1,4 +1,4 @@
-# Granular-DI-Synth — Spec
+# Pad-O-Matic — Spec
 
 A JUCE audio-effect plugin that takes a direct instrument signal (guitar or
 bass DI — no amp, no distortion, just the raw pickup output) and uses it to

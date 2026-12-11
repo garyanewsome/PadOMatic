@@ -1,4 +1,6 @@
-# Granular-DI-Synth
+# Pad-O-Matic
+
+(Formerly Granular-DI-Synth; the folder and build targets keep the old name.)
 
 Play a guitar or bass into it and get a lush, sustained granular cloud that
 carries on after the note.
