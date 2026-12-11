@@ -50,3 +50,7 @@ cmake --build build --target PadOMaticTests -j 4
 See [docs/RELEASE_PROTOCOL.md](docs/RELEASE_PROTOCOL.md) (same pattern as
 MidiDestruct/SampleForge: tag `main` with `vX.Y.Z`, CI verifies the tag is
 reachable from `main` before publishing).
+
+## License
+
+[GPL-3.0](LICENSE).
