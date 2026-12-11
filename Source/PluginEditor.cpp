@@ -176,8 +176,9 @@ void GranularDiSynthAudioProcessorEditor::resized()
     area.removeFromTop (10);
     auto toggles = area.removeFromTop (46);
     modeSwitch.setBounds (toggles.removeFromRight (216));
-    freezeButton.setBounds (toggles.removeFromLeft (100).withHeight (28));
-    followPitchButton.setBounds (toggles.removeFromLeft (140).withHeight (28));
+    freezeButton.setBounds (toggles.removeFromLeft (100).withHeight (40));
+    toggles.removeFromLeft (8);
+    followPitchButton.setBounds (toggles.removeFromLeft (128).withHeight (40));
     area.removeFromTop (6);
 
     const int rowHeight = area.getHeight() / 2;

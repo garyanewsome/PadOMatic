@@ -45,6 +45,44 @@ public:
         setColour (juce::TooltipWindow::outlineColourId, brass);
     }
 
+    // Toggles are illuminated push buttons: a lamp behind the cap lights when on.
+    void drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
+                           bool highlighted, bool down) override
+    {
+        const bool on = button.getToggleState();
+        const float alpha = button.isEnabled() ? 1.0f : 0.35f;
+        const auto bezel = button.getLocalBounds().toFloat().reduced (4.0f);
+
+        if (on && button.isEnabled())
+            for (int i = 3; i > 0; --i)
+            {
+                g.setColour (amber.withAlpha (0.10f));
+                g.fillRoundedRectangle (bezel.expanded ((float) i * 1.3f), 8.0f);
+            }
+
+        g.setGradientFill ({ juce::Colour (0xffe6e4de).withAlpha (alpha), 0.0f, bezel.getY(),
+                             juce::Colour (0xff6f6b64).withAlpha (alpha), 0.0f, bezel.getBottom(), false });
+        g.fillRoundedRectangle (bezel, 6.0f);
+
+        // The cap sinks a little while held, and stays in while on.
+        const auto cap = bezel.reduced (3.0f).translated (0.0f, down ? 1.0f : on ? 0.5f : 0.0f);
+        const auto top    = juce::Colour (on ? 0xffffd48a : 0xff5a4332);
+        const auto bottom = juce::Colour (on ? 0xffd0791a : 0xff2c1f17);
+        g.setGradientFill ({ top.withAlpha (alpha), 0.0f, cap.getY(),
+                             bottom.withAlpha (alpha), 0.0f, cap.getBottom(), false });
+        g.fillRoundedRectangle (cap, 4.0f);
+
+        if (highlighted && button.isEnabled())
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.08f));
+            g.fillRoundedRectangle (cap, 4.0f);
+        }
+
+        g.setColour ((on ? panel : cream).withAlpha (alpha));
+        g.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+        g.drawFittedText (button.getButtonText(), cap.toNearestInt(), juce::Justification::centred, 1);
+    }
+
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float position,
                            float startAngle, float endAngle, juce::Slider&) override
     {
