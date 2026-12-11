@@ -1,12 +1,15 @@
 # Granular-DI-Synth
 
-A guitar/bass DI signal drives a granular synthesis engine: play a note,
-the plugin detects the pick/pluck attack and pitch, then fires a cloud of
-grains — pulled from a loaded sample — pitched and timed to match what you
-just played.
+Play a guitar or bass into it and get a lush, sustained granular cloud that
+carries on after the note.
 
-See [docs/SPEC.md](docs/SPEC.md) for the full design (signal flow, why
-guitar and bass need different tracking profiles, parameters, roadmap).
+- **Sample / Mix / Live** picks what the cloud is made of: a loaded sample
+  (transposed to your note), your own playing, or both (set with **Blend**).
+- **Sustain**, **Space**, **Shimmer**, **Sub** and **Tone** shape the pad.
+- **Freeze** holds the cloud so you can play over it.
+- Hover over any control for what it does.
+
+See [docs/SPEC.md](docs/SPEC.md) for the design notes.
 
 ## Samples
 
