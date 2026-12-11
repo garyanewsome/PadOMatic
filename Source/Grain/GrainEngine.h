@@ -14,17 +14,17 @@ namespace granulardisynth
 
 struct GrainParams
 {
-    float density = 12.0f;           // grains/sec, converted to grains-per-burst via grainSizeMs
-    float grainSizeMs = 60.0f;
-    float positionJitter = 0.15f;    // 0..1, fraction of source length
-    float pitchJitterCents = 5.0f;
+    float density = 20.0f;           // grains started per second
+    float grainSizeMs = 300.0f;
+    float position = 0.25f;          // 0..1, where in the source grains start
+    float scatter = 0.35f;           // 0..1, spread around position
+    float pitchJitterCents = 8.0f;
+    float shimmer = 0.2f;            // 0..1, share of grains an octave up
 };
 
-// Owns a fixed pool of grain voices and the source sample they read from.
-// trigger() spawns a burst of grains for one detected note; render() steps
-// every active voice and mixes it into an output buffer. No allocation in
-// either — the voice pool and source pointer are fixed once prepare()/
-// setSource() have run.
+// Owns a fixed pool of grain voices and the source sample they read from, and
+// keeps a stream of overlapping grains going for as long as it is asked to.
+// No allocation while processing.
 class GrainEngine
 {
 public:
@@ -33,58 +33,77 @@ public:
     void prepare (double newSampleRate)
     {
         sampleRate = newSampleRate;
+        samplesUntilNextGrain = 0.0;
         for (auto& v : voices)
             v.active = false;
     }
 
-    // rootFrequencyHz is the fundamental of the loaded sample itself, so
-    // trigger() can compute a playback ratio relative to it. If the
-    // sample's true pitch is unknown, 1.0x at the sample's own pitch is a
-    // reasonable default (no shift) until the caller measures it (e.g.
-    // with PitchTracker on the loaded sample).
+    // rootFrequencyHz is the fundamental of the loaded sample itself.
     void setSource (std::shared_ptr<const juce::AudioBuffer<float>> newSample, double rootFrequencyHz)
     {
         source = std::move (newSample);
         sourceRootFrequencyHz = rootFrequencyHz > 0.0 ? rootFrequencyHz : 220.0;
     }
 
+    double getSourceRootFrequencyHz() const { return sourceRootFrequencyHz; }
+
     void setParameters (const GrainParams& newParams) { params = newParams; }
 
     bool hasSource() const { return source != nullptr && source->getNumSamples() > 0; }
 
-    // triggerOffset is the sample index, within the next render() call,
-    // where the detected onset actually landed.
-    void trigger (double detectedFrequencyHz, int triggerOffset, juce::Random& rng)
+    int getNumActiveVoices() const
     {
-        if (! hasSource() || detectedFrequencyHz <= 0.0)
+        return (int) std::count_if (voices.begin(), voices.end(), [] (const GrainVoice& v) { return v.active; });
+    }
+
+    // Adds numSamples of grains to outL/outR. While spawning, new grains play
+    // at playbackRatio; grains already sounding finish either way.
+    void process (float* outL, float* outR, int numSamples, double playbackRatio, bool spawning, juce::Random& rng)
+    {
+        if (! hasSource())
             return;
 
-        const int grainLengthSamples = std::max (16, (int) (params.grainSizeMs * 0.001 * sampleRate));
-        const int burstGrains = std::max (1, (int) std::lround (params.density * params.grainSizeMs * 0.001));
-        const int spacingSamples = burstGrains > 1 ? grainLengthSamples / (2 * burstGrains) : 0;
-        const int sourceLength = source->getNumSamples();
-
-        for (int g = 0; g < burstGrains; ++g)
+        if (spawning)
         {
-            GrainVoice* voice = findFreeVoice();
-            if (voice == nullptr)
-                break;
-
-            const double pitchJitterRatio = centsToRatio ((rng.nextFloat() * 2.0f - 1.0f) * params.pitchJitterCents);
-            const double baseRatio = (detectedFrequencyHz / sourceRootFrequencyHz) * pitchJitterRatio;
-
-            const double positionSpan = params.positionJitter * (double) sourceLength;
-            const double startPos = rng.nextDouble() * positionSpan;
-
-            voice->active = true;
-            voice->delaySamples = triggerOffset + g * spacingSamples;
-            voice->ageSamples = 0;
-            voice->lengthSamples = grainLengthSamples;
-            voice->startPosition = startPos;
-            voice->playbackRatio = baseRatio;
-            voice->pan = 0.5f + (rng.nextFloat() - 0.5f) * 0.6f;
-            voice->gain = 1.0f;
+            while (samplesUntilNextGrain < numSamples)
+            {
+                spawn ((int) samplesUntilNextGrain, playbackRatio, rng);
+                // Uneven spacing, so the stream doesn't buzz at the grain rate.
+                const double interval = sampleRate / std::max (0.1f, params.density);
+                samplesUntilNextGrain += std::max (1.0, interval * (0.6 + 0.8 * rng.nextDouble()));
+            }
+            samplesUntilNextGrain -= numSamples;
         }
+        else
+        {
+            samplesUntilNextGrain = 0.0;
+        }
+
+        render (outL, outR, numSamples);
+    }
+
+private:
+    void spawn (int offset, double playbackRatio, juce::Random& rng)
+    {
+        GrainVoice* voice = findFreeVoice();
+        if (voice == nullptr)
+            return;
+
+        const double grainSeconds = params.grainSizeMs * 0.001;
+        const double jitter = centsToRatio ((rng.nextFloat() * 2.0f - 1.0f) * params.pitchJitterCents);
+        const bool octaveUp = rng.nextFloat() < params.shimmer * 0.5f;
+        const double where = params.position + (rng.nextDouble() - 0.5) * params.scatter;
+
+        voice->active = true;
+        voice->delaySamples = offset;
+        voice->ageSamples = 0;
+        voice->lengthSamples = std::max (16, (int) (grainSeconds * sampleRate));
+        voice->startPosition = where * (double) source->getNumSamples();
+        voice->playbackRatio = playbackRatio * jitter * (octaveUp ? 2.0 : 1.0);
+        voice->pan = 0.5f + (rng.nextFloat() - 0.5f) * 0.9f;
+        // Level stays about the same however many grains overlap.
+        voice->gain = (float) (2.2 / std::sqrt (std::max (1.0, params.density * grainSeconds)))
+                      * (octaveUp ? 0.5f : 1.0f);
     }
 
     // Mixes all active grains into outL/outR (added, not overwritten —
@@ -95,7 +114,6 @@ public:
             return;
 
         const int sourceLength = source->getNumSamples();
-        const int sourceChannels = source->getNumChannels();
         const float* sourceData = source->getReadPointer (0);
 
         for (auto& voice : voices)
@@ -128,10 +146,8 @@ public:
                 voice.active = false;
         }
 
-        juce::ignoreUnused (sourceChannels);
     }
 
-private:
     GrainVoice* findFreeVoice()
     {
         for (auto& v : voices)
@@ -165,6 +181,7 @@ private:
     }
 
     double sampleRate = 44100.0;
+    double samplesUntilNextGrain = 0.0;
     double sourceRootFrequencyHz = 220.0;
     std::shared_ptr<const juce::AudioBuffer<float>> source;
 

@@ -44,7 +44,7 @@ public:
             expectWithinAbsoluteError (processor.getSampleRootFrequencyHz(), 330.0, 3.0);
         }
 
-        beginTest ("A state with no sample goes back to the default pluck");
+        beginTest ("A state with no sample goes back to the default pad");
         {
             GranularDiSynthAudioProcessor fresh, processor;
             juce::MemoryBlock empty;
@@ -52,7 +52,7 @@ public:
 
             expect (processor.loadSampleFile (file));
             processor.setStateInformation (empty.getData(), (int) empty.getSize());
-            expectEquals (processor.getLoadedSampleName(), juce::String ("Default Pluck"));
+            expectEquals (processor.getLoadedSampleName(), juce::String ("Default Pad"));
         }
 
         beginTest ("A missing sample is reported and its path is kept");

@@ -88,6 +88,7 @@ add_executable(GranularDiSynthTests
     Tests/OnsetDetectorTests.cpp
     Tests/PitchTrackerTests.cpp
     Tests/GrainEngineTests.cpp
+    Tests/CloudEngineTests.cpp
     Tests/SampleLoadingTests.cpp
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp

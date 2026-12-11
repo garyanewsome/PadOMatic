@@ -29,6 +29,14 @@ public:
     {
         const double sampleRate = 44100.0;
 
+        auto peak = [] (const std::vector<float>& v)
+        {
+            float p = 0.0f;
+            for (float s : v)
+                p = std::max (p, std::abs (s));
+            return p;
+        };
+
         beginTest ("Produces no output before a source sample is set");
         {
             GrainEngine engine;
@@ -36,68 +44,34 @@ public:
 
             std::vector<float> left (512, 0.0f), right (512, 0.0f);
             juce::Random rng (1234);
-            engine.trigger (220.0, 0, rng); // no-op: hasSource() is false
+            engine.process (left.data(), right.data(), 512, 1.0, true, rng);
 
-            engine.render (left.data(), right.data(), 512);
-
-            for (float v : left) expectEquals (v, 0.0f);
-            for (float v : right) expectEquals (v, 0.0f);
+            expectEquals (peak (left) + peak (right), 0.0f);
         }
 
-        beginTest ("A trigger after a source is set produces finite, non-silent output");
+        beginTest ("Grains overlap while spawning and finish once it stops");
         {
             GrainEngine engine;
             engine.prepare (sampleRate);
+            engine.setSource (makeSineSample (220.0, sampleRate, (int) sampleRate), 220.0);
 
-            auto sample = makeSineSample (220.0, sampleRate, (int) sampleRate);
-            engine.setSource (sample, 220.0);
-            engine.setParameters ({ 20.0f, 60.0f, 0.1f, 5.0f });
+            GrainParams params;
+            params.density = 20.0f;
+            params.grainSizeMs = 300.0f;
+            engine.setParameters (params);
 
             juce::Random rng (5678);
-            engine.trigger (220.0, 0, rng);
+            std::vector<float> left (512), right (512);
+            for (int block = 0; block < 100; ++block)
+                engine.process (left.data(), right.data(), 512, 1.0, true, rng);
 
-            const int numSamples = (int) (0.1 * sampleRate); // 100ms, long enough for a 60ms grain
-            std::vector<float> left ((size_t) numSamples, 0.0f), right ((size_t) numSamples, 0.0f);
-            engine.render (left.data(), right.data(), numSamples);
+            expectGreaterThan (engine.getNumActiveVoices(), 3);
+            expectGreaterThan (peak (left), 0.0f);
 
-            bool anyNonZero = false;
-            for (int i = 0; i < numSamples; ++i)
-            {
-                expect (std::isfinite (left[(size_t) i]));
-                expect (std::isfinite (right[(size_t) i]));
-                anyNonZero |= (left[(size_t) i] != 0.0f || right[(size_t) i] != 0.0f);
-            }
+            for (int block = 0; block < 40; ++block)
+                engine.process (left.data(), right.data(), 512, 1.0, false, rng);
 
-            expect (anyNonZero);
-        }
-
-        beginTest ("Grain voices free themselves once finished");
-        {
-            GrainEngine engine;
-            engine.prepare (sampleRate);
-
-            auto sample = makeSineSample (220.0, sampleRate, (int) sampleRate);
-            engine.setSource (sample, 220.0);
-            engine.setParameters ({ 1.0f, 20.0f, 0.0f, 0.0f }); // one short grain
-
-            juce::Random rng (91);
-            engine.trigger (220.0, 0, rng);
-
-            // Render well past the grain's 20ms length; a second trigger
-            // afterwards should still find a free voice and produce sound.
-            std::vector<float> left ((size_t) sampleRate / 2, 0.0f), right ((size_t) sampleRate / 2, 0.0f);
-            engine.render (left.data(), right.data(), (int) left.size());
-
-            std::fill (left.begin(), left.end(), 0.0f);
-            std::fill (right.begin(), right.end(), 0.0f);
-            engine.trigger (220.0, 0, rng);
-            engine.render (left.data(), right.data(), 512);
-
-            bool anyNonZero = false;
-            for (int i = 0; i < 512; ++i)
-                anyNonZero |= (left[(size_t) i] != 0.0f || right[(size_t) i] != 0.0f);
-
-            expect (anyNonZero);
+            expectEquals (engine.getNumActiveVoices(), 0);
         }
     }
 };

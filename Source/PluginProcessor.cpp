@@ -22,12 +22,18 @@ GranularDiSynthAudioProcessor::GranularDiSynthAudioProcessor()
     instrumentModeParam = apvts.getRawParameterValue ("instrumentMode");
     densityParam = apvts.getRawParameterValue ("density");
     grainSizeMsParam = apvts.getRawParameterValue ("grainSizeMs");
-    positionJitterParam = apvts.getRawParameterValue ("positionJitter");
+    positionParam = apvts.getRawParameterValue ("position");
+    scatterParam = apvts.getRawParameterValue ("scatter");
     pitchJitterCentsParam = apvts.getRawParameterValue ("pitchJitterCents");
+    shimmerParam = apvts.getRawParameterValue ("shimmer");
+    sustainParam = apvts.getRawParameterValue ("sustain");
+    spaceParam = apvts.getRawParameterValue ("space");
+    freezeParam = apvts.getRawParameterValue ("freeze");
+    followPitchParam = apvts.getRawParameterValue ("followPitch");
     dryWetParam = apvts.getRawParameterValue ("dryWet");
     outputGainParam = apvts.getRawParameterValue ("outputGain");
 
-    loadDefaultPluckSample();
+    loadDefaultPadSample();
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout GranularDiSynthAudioProcessor::createParameterLayout()
@@ -38,23 +44,25 @@ juce::AudioProcessorValueTreeState::ParameterLayout GranularDiSynthAudioProcesso
     params.push_back (std::make_unique<juce::AudioParameterChoice> (
         "instrumentMode", "Instrument", juce::StringArray { "Guitar", "Bass" }, 0));
 
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "density", "Density", Range (1.0f, 40.0f, 0.1f), 12.0f, "grains/s"));
+    auto addFloat = [&params] (const char* id, const char* name, Range range, float value, const char* unit)
+    {
+        params.push_back (std::make_unique<juce::AudioParameterFloat> (
+            id, name, range, value, juce::AudioParameterFloatAttributes().withLabel (unit)));
+    };
 
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "grainSizeMs", "Grain Size", Range (10.0f, 150.0f, 0.5f), 60.0f, "ms"));
+    addFloat ("density", "Density", Range (2.0f, 40.0f, 0.1f), 20.0f, "grains/s");
+    addFloat ("grainSizeMs", "Grain Size", Range (50.0f, 800.0f, 1.0f), 300.0f, "ms");
+    addFloat ("position", "Position", Range (0.0f, 1.0f, 0.01f), 0.25f, "");
+    addFloat ("scatter", "Scatter", Range (0.0f, 1.0f, 0.01f), 0.35f, "");
+    addFloat ("pitchJitterCents", "Detune", Range (0.0f, 100.0f, 0.5f), 8.0f, "cents");
+    addFloat ("shimmer", "Shimmer", Range (0.0f, 1.0f, 0.01f), 0.2f, "");
+    addFloat ("sustain", "Sustain", Range (0.3f, 30.0f, 0.1f, 0.5f), 9.0f, "s");
+    addFloat ("space", "Space", Range (0.0f, 1.0f, 0.01f), 0.5f, "");
+    addFloat ("dryWet", "Dry/Wet", Range (0.0f, 1.0f, 0.01f), 0.5f, "");
+    addFloat ("outputGain", "Output Gain", Range (-24.0f, 12.0f, 0.1f), 0.0f, "dB");
 
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "positionJitter", "Position Jitter", Range (0.0f, 1.0f, 0.01f), 0.15f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "pitchJitterCents", "Pitch Jitter", Range (0.0f, 100.0f, 0.5f), 5.0f, "cents"));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "dryWet", "Dry/Wet", Range (0.0f, 1.0f, 0.01f), 0.6f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "outputGain", "Output Gain", Range (-24.0f, 12.0f, 0.1f), 0.0f, "dB"));
+    params.push_back (std::make_unique<juce::AudioParameterBool> ("freeze", "Freeze", false));
+    params.push_back (std::make_unique<juce::AudioParameterBool> ("followPitch", "Follow Pitch", true));
 
     return { params.begin(), params.end() };
 }
@@ -65,9 +73,11 @@ InstrumentProfile GranularDiSynthAudioProcessor::currentProfile() const
     return modeIndex == 1 ? InstrumentProfile::bass() : InstrumentProfile::guitar();
 }
 
-void GranularDiSynthAudioProcessor::loadDefaultPluckSample()
+void GranularDiSynthAudioProcessor::loadDefaultPadSample()
 {
-    constexpr double duration = 1.2;
+    // Two seconds of a soft, slowly beating A. Both pitches complete whole
+    // cycles, so it loops without a click.
+    constexpr double duration = 2.0;
     constexpr double freq = 220.0;
     const int numSamples = std::max (1, (int) (duration * currentSampleRate));
 
@@ -76,14 +86,17 @@ void GranularDiSynthAudioProcessor::loadDefaultPluckSample()
 
     for (int i = 0; i < numSamples; ++i)
     {
-        const double t = (double) i / currentSampleRate;
-        const double envelope = std::exp (-t * 4.0);
-        data[i] = (float) (std::sin (2.0 * juce::MathConstants<double>::pi * freq * t) * envelope);
+        const double phase = juce::MathConstants<double>::twoPi * (double) i / currentSampleRate;
+        double value = std::sin (phase * (freq + 0.5));
+        const double harmonics[] = { 1.0, 0.4, 0.2, 0.1 };
+        for (int h = 0; h < 4; ++h)
+            value += harmonics[h] * std::sin (phase * freq * (h + 1));
+        data[i] = (float) (0.2 * value);
     }
 
     std::atomic_store (&currentSample, std::shared_ptr<const juce::AudioBuffer<float>> (buffer));
     currentSampleRootFrequencyHz.store (freq);
-    loadedSampleName = "Default Pluck";
+    loadedSampleName = "Default Pad";
 }
 
 void GranularDiSynthAudioProcessor::applyProfileIfChanged()
@@ -93,17 +106,28 @@ void GranularDiSynthAudioProcessor::applyProfileIfChanged()
         return;
 
     lastAppliedInstrumentModeIndex = modeIndex;
-    const auto profile = currentProfile();
+    cloud.setProfile (currentProfile());
+}
 
-    onsetDetector.setProfile (profile);
-    pitchTracker.prepare (currentSampleRate, profile.minFrequencyHz, profile.maxFrequencyHz);
+CloudParams GranularDiSynthAudioProcessor::currentCloudParams() const
+{
+    CloudParams p;
+    p.grain.density = densityParam->load();
+    p.grain.grainSizeMs = grainSizeMsParam->load();
+    p.grain.position = positionParam->load();
+    p.grain.scatter = scatterParam->load();
+    p.grain.pitchJitterCents = pitchJitterCentsParam->load();
+    p.grain.shimmer = shimmerParam->load();
+    p.sustainSeconds = sustainParam->load();
+    p.space = spaceParam->load();
+    p.freeze = freezeParam->load() > 0.5f;
+    p.followPitch = followPitchParam->load() > 0.5f;
+    return p;
+}
 
-    const int windowSize = profile.pitchWindowSamplesFor (currentSampleRate);
-    pitchRingBuffer.assign ((size_t) windowSize, 0.0f);
-    pitchAnalysisScratch.assign ((size_t) windowSize, 0.0f);
-    pitchRingWritePos = 0;
-    pendingOnset = false;
-    samplesSincePendingOnset = 0;
+double GranularDiSynthAudioProcessor::getTailLengthSeconds() const
+{
+    return sustainParam->load() + 4.0;
 }
 
 void GranularDiSynthAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -116,29 +140,17 @@ void GranularDiSynthAudioProcessor::prepareToPlay (double sampleRate, int sample
         if (userSource != nullptr)
             publishUserSample();
         else
-            loadDefaultPluckSample();
+            loadDefaultPadSample();
     }
 
-    const auto profile = currentProfile();
-    onsetDetector.prepare (sampleRate, profile);
-    pitchTracker.prepare (sampleRate, profile.minFrequencyHz, profile.maxFrequencyHz);
-    grainEngine.prepare (sampleRate);
-
+    cloud.prepare (sampleRate, currentProfile(), samplesPerBlock);
     lastAppliedInstrumentModeIndex = (int) std::lround (instrumentModeParam->load());
-
-    const int windowSize = profile.pitchWindowSamplesFor (sampleRate);
-    pitchRingBuffer.assign ((size_t) windowSize, 0.0f);
-    pitchAnalysisScratch.assign ((size_t) windowSize, 0.0f);
-    pitchRingWritePos = 0;
-    pendingOnset = false;
-    samplesSincePendingOnset = 0;
 
     monoScratch.assign ((size_t) samplesPerBlock, 0.0f);
     wetLeftScratch.assign ((size_t) samplesPerBlock, 0.0f);
     wetRightScratch.assign ((size_t) samplesPerBlock, 0.0f);
 
-    auto sample = std::atomic_load (&currentSample);
-    grainEngine.setSource (sample, currentSampleRootFrequencyHz.load());
+    cloud.setSource (std::atomic_load (&currentSample), currentSampleRootFrequencyHz.load());
 }
 
 bool GranularDiSynthAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -164,12 +176,7 @@ void GranularDiSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
 
     applyProfileIfChanged();
 
-    auto sample = std::atomic_load (&currentSample);
-    grainEngine.setSource (sample, currentSampleRootFrequencyHz.load());
-    grainEngine.setParameters ({ densityParam->load(),
-                                  grainSizeMsParam->load(),
-                                  positionJitterParam->load(),
-                                  pitchJitterCentsParam->load() });
+    cloud.setSource (std::atomic_load (&currentSample), currentSampleRootFrequencyHz.load());
 
     if ((int) monoScratch.size() < numSamples)
     {
@@ -178,7 +185,7 @@ void GranularDiSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
         wetRightScratch.resize ((size_t) numSamples);
     }
 
-    // Downmix input to mono for onset/pitch analysis; the dry path below
+    // Downmix input to mono for the cloud to follow; the dry path below
     // still uses the untouched multi-channel buffer.
     for (int i = 0; i < numSamples; ++i)
     {
@@ -188,60 +195,26 @@ void GranularDiSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
         monoScratch[(size_t) i] = numInputChannels > 0 ? sum / (float) numInputChannels : 0.0f;
     }
 
-    const int ringCapacity = (int) pitchRingBuffer.size();
+    cloud.process (monoScratch.data(), wetLeftScratch.data(), wetRightScratch.data(),
+                   numSamples, currentCloudParams(), rng);
 
-    for (int i = 0; i < numSamples; ++i)
-    {
-        const float monoSample = monoScratch[(size_t) i];
-
-        if (ringCapacity > 0)
-        {
-            pitchRingBuffer[(size_t) pitchRingWritePos] = monoSample;
-            pitchRingWritePos = (pitchRingWritePos + 1) % ringCapacity;
-        }
-
-        const bool onset = onsetDetector.processSample (monoSample);
-
-        if (onset && ! pendingOnset)
-        {
-            pendingOnset = true;
-            samplesSincePendingOnset = 0;
-        }
-
-        if (pendingOnset)
-        {
-            ++samplesSincePendingOnset;
-
-            // The ring buffer now holds exactly the pitchWindowSamples
-            // starting at the onset — analyze it and fire the grain
-            // trigger at this sample position within the block.
-            if (ringCapacity > 0 && samplesSincePendingOnset >= ringCapacity)
-            {
-                pendingOnset = false;
-
-                for (int j = 0; j < ringCapacity; ++j)
-                    pitchAnalysisScratch[(size_t) j] = pitchRingBuffer[(size_t) ((pitchRingWritePos + j) % ringCapacity)];
-
-                const double freq = pitchTracker.detectFrequencyHz (pitchAnalysisScratch.data(), ringCapacity);
-                if (freq > 0.0)
-                    grainEngine.trigger (freq, i, rng);
-            }
-        }
-    }
-
-    std::fill (wetLeftScratch.begin(), wetLeftScratch.begin() + numSamples, 0.0f);
-    std::fill (wetRightScratch.begin(), wetRightScratch.begin() + numSamples, 0.0f);
-    grainEngine.render (wetLeftScratch.data(), wetRightScratch.data(), numSamples);
+    // A mono input feeds both sides of a stereo output.
+    if (numInputChannels == 1 && numOutputChannels > 1)
+        buffer.copyFrom (1, 0, buffer, 0, 0, numSamples);
 
     const float wetMix = dryWetParam->load();
     const float dryMix = 1.0f - wetMix;
     const float gainLinear = juce::Decibels::decibelsToGain (outputGainParam->load());
 
+    if (numOutputChannels == 1)
+        for (int i = 0; i < numSamples; ++i)
+            wetLeftScratch[(size_t) i] = 0.5f * (wetLeftScratch[(size_t) i] + wetRightScratch[(size_t) i]);
+
     for (int ch = 0; ch < numOutputChannels; ++ch)
     {
         float* out = buffer.getWritePointer (ch);
         const float* wet = (ch % 2 == 0) ? wetLeftScratch.data() : wetRightScratch.data();
-        const bool channelHasDrySignal = ch < numInputChannels;
+        const bool channelHasDrySignal = ch < numInputChannels || numInputChannels == 1;
 
         for (int i = 0; i < numSamples; ++i)
         {
@@ -281,7 +254,7 @@ void GranularDiSynthAudioProcessor::restoreSample()
 
     const juce::ScopedLock lock (sampleLock);
     userSource = nullptr;
-    loadDefaultPluckSample();
+    loadDefaultPadSample();
 
     // The path stays in the state, so the sample comes back if the file does.
     if (path.isNotEmpty())
@@ -322,10 +295,20 @@ bool GranularDiSynthAudioProcessor::loadSampleFile (const juce::File& file)
     // thread's PitchTracker member.
     PitchTracker rootDetector;
     rootDetector.prepare (reader->sampleRate, 40.0, 2000.0);
-    const int analysisWindow = std::min (numSourceSamples, (int) (reader->sampleRate * 0.05));
-    const double detectedRoot = analysisWindow > 256
-        ? rootDetector.detectFrequencyHz (mono->getReadPointer (0), analysisWindow)
-        : -1.0;
+    const int analysisWindow = std::min (numSourceSamples, (int) (reader->sampleRate * 0.1));
+    std::vector<double> readings;
+    if (analysisWindow > 256)
+    {
+        for (const double offset : { 0.0, 0.1, 0.35, 0.6 })
+        {
+            const int start = std::min ((int) (offset * numSourceSamples), numSourceSamples - analysisWindow);
+            const double hz = rootDetector.detectFrequencyHz (mono->getReadPointer (0) + start, analysisWindow);
+            if (hz > 0.0)
+                readings.push_back (hz);
+        }
+    }
+    std::sort (readings.begin(), readings.end());
+    const double detectedRoot = readings.empty() ? -1.0 : readings[readings.size() / 2];
 
     userSource = mono;
     userSourceSampleRate = reader->sampleRate;

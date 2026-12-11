@@ -18,6 +18,19 @@ slide the grain read-position or pitch ratio, vibrato can modulate grain
 pitch smoothly, pick-attack intensity can drive grain density in real time.
 The playing stays expressive instead of getting boxed into note events.
 
+## Direction (2026-12-11)
+
+The goal is atmospheric: play a guitar into it and get a lush wash. The input
+swells a continuous cloud of long, overlapping grains that carries on after
+the note, with shimmer, freeze and built-in reverb. The playing sets the
+cloud's size and key; the loaded sample is its sound.
+
+Step 2, not built yet: the live guitar as a second grain source, with a blend
+between it and the sample.
+
+The signal flow and onset-triggered design below is the original v0 and no
+longer matches `Source/Cloud/CloudEngine.h`.
+
 ## Signal flow
 
 ```

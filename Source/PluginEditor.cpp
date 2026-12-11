@@ -3,20 +3,6 @@
 namespace granulardisynth
 {
 
-namespace
-{
-    void setupSlider (juce::Slider& slider, juce::Label& label, juce::Component& parent)
-    {
-        slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 18);
-        parent.addAndMakeVisible (slider);
-
-        label.setJustificationType (juce::Justification::centred);
-        label.attachToComponent (&slider, false);
-        parent.addAndMakeVisible (label);
-    }
-}
-
 GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (GranularDiSynthAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
@@ -28,19 +14,32 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
     instrumentModeAttachment = std::make_unique<ComboBoxAttachment> (
         audioProcessor.apvts, "instrumentMode", instrumentModeBox);
 
-    setupSlider (densitySlider, densityLabel, *this);
-    setupSlider (grainSizeSlider, grainSizeLabel, *this);
-    setupSlider (positionJitterSlider, positionJitterLabel, *this);
-    setupSlider (pitchJitterSlider, pitchJitterLabel, *this);
-    setupSlider (dryWetSlider, dryWetLabel, *this);
-    setupSlider (outputGainSlider, outputGainLabel, *this);
+    // Top row shapes the grains, bottom row the cloud and the mix.
+    const std::pair<const char*, const char*> controls[] = {
+        { "density", "Density" },   { "grainSizeMs", "Grain Size" }, { "position", "Position" },
+        { "scatter", "Scatter" },   { "pitchJitterCents", "Detune" },
+        { "sustain", "Sustain" },   { "shimmer", "Shimmer" },        { "space", "Space" },
+        { "dryWet", "Dry/Wet" },    { "outputGain", "Output" }
+    };
 
-    densityAttachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, "density", densitySlider);
-    grainSizeAttachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, "grainSizeMs", grainSizeSlider);
-    positionJitterAttachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, "positionJitter", positionJitterSlider);
-    pitchJitterAttachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, "pitchJitterCents", pitchJitterSlider);
-    dryWetAttachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, "dryWet", dryWetSlider);
-    outputGainAttachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, "outputGain", outputGainSlider);
+    for (size_t i = 0; i < knobs.size(); ++i)
+    {
+        auto& knob = knobs[i];
+        knob.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        knob.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 18);
+        addAndMakeVisible (knob.slider);
+
+        knob.label.setText (controls[i].second, juce::dontSendNotification);
+        knob.label.setJustificationType (juce::Justification::centred);
+        addAndMakeVisible (knob.label);
+
+        knob.attachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, controls[i].first, knob.slider);
+    }
+
+    addAndMakeVisible (freezeButton);
+    addAndMakeVisible (followPitchButton);
+    freezeAttachment = std::make_unique<ButtonAttachment> (audioProcessor.apvts, "freeze", freezeButton);
+    followPitchAttachment = std::make_unique<ButtonAttachment> (audioProcessor.apvts, "followPitch", followPitchButton);
 
     loadSampleButton.onClick = [this] { chooseSampleFile(); };
     addAndMakeVisible (loadSampleButton);
@@ -48,7 +47,7 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
     sampleNameLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (sampleNameLabel);
 
-    setSize (560, 320);
+    setSize (600, 440);
     startTimerHz (4);
     timerCallback();
 }
@@ -79,13 +78,25 @@ void GranularDiSynthAudioProcessorEditor::resized()
     topRow.removeFromLeft (8);
     sampleNameLabel.setBounds (topRow);
 
-    area.removeFromTop (24); // room for slider labels
+    auto toggles = area.removeFromTop (32);
+    freezeButton.setBounds (toggles.removeFromLeft (100));
+    followPitchButton.setBounds (toggles.removeFromLeft (140));
+    area.removeFromTop (8);
 
-    auto knobs = area.removeFromTop (140);
-    const int knobWidth = knobs.getWidth() / 6;
-    for (auto* slider : { &densitySlider, &grainSizeSlider, &positionJitterSlider,
-                           &pitchJitterSlider, &dryWetSlider, &outputGainSlider })
-        slider->setBounds (knobs.removeFromLeft (knobWidth).reduced (8));
+    const int rowHeight = area.getHeight() / 2;
+    for (int row = 0; row < 2; ++row)
+    {
+        auto strip = area.removeFromTop (rowHeight);
+        auto labels = strip.removeFromTop (20);
+        const int width = strip.getWidth() / knobsPerRow;
+
+        for (int column = 0; column < knobsPerRow; ++column)
+        {
+            auto& knob = knobs[(size_t) (row * knobsPerRow + column)];
+            knob.label.setBounds (labels.removeFromLeft (width));
+            knob.slider.setBounds (strip.removeFromLeft (width).reduced (8));
+        }
+    }
 }
 
 void GranularDiSynthAudioProcessorEditor::timerCallback()

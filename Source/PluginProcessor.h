@@ -7,8 +7,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-#include "Grain/GrainEngine.h"
-#include "Onset/OnsetDetector.h"
+#include "Cloud/CloudEngine.h"
 #include "Pitch/PitchTracker.h"
 #include "Profile/InstrumentProfile.h"
 
@@ -34,7 +33,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.3; }
+    double getTailLengthSeconds() const override;
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -73,46 +72,33 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    void loadDefaultPluckSample();
+    void loadDefaultPadSample();
     void publishUserSample();
     void restoreSample();
     InstrumentProfile currentProfile() const;
     void applyProfileIfChanged();
+    CloudParams currentCloudParams() const;
 
-    OnsetDetector onsetDetector;
-    PitchTracker pitchTracker;
-    GrainEngine grainEngine;
+    CloudEngine cloud;
 
     juce::AudioFormatManager formatManager;
 
     // Read from the audio thread via std::atomic_load(); written from the
-    // message thread in loadSampleFile()/loadDefaultPluckSample() via
+    // message thread in loadSampleFile()/loadDefaultPadSample() via
     // std::atomic_store(), same pattern as MidiDestruct's pattern buffer.
     std::shared_ptr<const juce::AudioBuffer<float>> currentSample;
     std::atomic<double> currentSampleRootFrequencyHz { 220.0 };
 
     // The loaded file at its own sample rate, so it can be resampled again
-    // if the host changes rate. Null while the default pluck is in use.
+    // if the host changes rate. Null while the default pad is in use.
     std::shared_ptr<const juce::AudioBuffer<float>> userSource;
     double userSourceSampleRate = 0.0;
 
     // Guards the members around it: hosts may restore state off the message
     // thread. The audio thread never takes it.
     juce::CriticalSection sampleLock;
-    juce::String loadedSampleName { "Default Pluck" };
+    juce::String loadedSampleName { "Default Pad" };
     juce::String lastErrorMessage;
-
-    // Rolling window of the most recent input samples, exactly
-    // profile.pitchWindowSamplesFor(sampleRate) long. Once an onset is
-    // seen, we wait for this window to fully refill (i.e. wait for
-    // pitchWindowSamples of audio starting at the onset) before running
-    // pitch detection on it — real latency, not free, called out in
-    // docs/SPEC.md.
-    std::vector<float> pitchRingBuffer;
-    std::vector<float> pitchAnalysisScratch;
-    int pitchRingWritePos = 0;
-    bool pendingOnset = false;
-    int samplesSincePendingOnset = 0;
 
     int lastAppliedInstrumentModeIndex = -1;
     double currentSampleRate = 44100.0;
@@ -124,8 +110,14 @@ private:
     std::atomic<float>* instrumentModeParam = nullptr;
     std::atomic<float>* densityParam = nullptr;
     std::atomic<float>* grainSizeMsParam = nullptr;
-    std::atomic<float>* positionJitterParam = nullptr;
+    std::atomic<float>* positionParam = nullptr;
+    std::atomic<float>* scatterParam = nullptr;
     std::atomic<float>* pitchJitterCentsParam = nullptr;
+    std::atomic<float>* shimmerParam = nullptr;
+    std::atomic<float>* sustainParam = nullptr;
+    std::atomic<float>* spaceParam = nullptr;
+    std::atomic<float>* freezeParam = nullptr;
+    std::atomic<float>* followPitchParam = nullptr;
     std::atomic<float>* dryWetParam = nullptr;
     std::atomic<float>* outputGainParam = nullptr;
 

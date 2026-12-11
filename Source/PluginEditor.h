@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <memory>
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -40,10 +41,22 @@ private:
     juce::ComboBox instrumentModeBox;
     juce::Label instrumentModeLabel { {}, "Instrument" };
 
-    juce::Slider densitySlider, grainSizeSlider, positionJitterSlider, pitchJitterSlider, dryWetSlider, outputGainSlider;
-    juce::Label densityLabel { {}, "Density" }, grainSizeLabel { {}, "Grain Size" },
-        positionJitterLabel { {}, "Position Jitter" }, pitchJitterLabel { {}, "Pitch Jitter" },
-        dryWetLabel { {}, "Dry/Wet" }, outputGainLabel { {}, "Output Gain" };
+    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
+    using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
+
+    struct Knob
+    {
+        juce::Slider slider;
+        juce::Label label;
+        std::unique_ptr<SliderAttachment> attachment;
+    };
+
+    static constexpr int knobsPerRow = 5;
+    std::array<Knob, 2 * knobsPerRow> knobs;
+
+    juce::ToggleButton freezeButton { "Freeze" }, followPitchButton { "Follow Pitch" };
+    std::unique_ptr<ButtonAttachment> freezeAttachment, followPitchAttachment;
 
     juce::TextButton loadSampleButton { "Load Sample..." };
     juce::Label sampleNameLabel;
@@ -51,12 +64,7 @@ private:
     std::unique_ptr<juce::FileChooser> fileChooser;
     bool fileDragOver = false;
 
-    using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
-    using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
-
     std::unique_ptr<ComboBoxAttachment> instrumentModeAttachment;
-    std::unique_ptr<SliderAttachment> densityAttachment, grainSizeAttachment, positionJitterAttachment,
-        pitchJitterAttachment, dryWetAttachment, outputGainAttachment;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GranularDiSynthAudioProcessorEditor)
 };
