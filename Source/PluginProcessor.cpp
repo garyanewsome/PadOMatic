@@ -95,6 +95,7 @@ void GranularDiSynthAudioProcessor::applyProfileIfChanged()
 
     const int windowSize = profile.pitchWindowSamplesFor (currentSampleRate);
     pitchRingBuffer.assign ((size_t) windowSize, 0.0f);
+    pitchAnalysisScratch.assign ((size_t) windowSize, 0.0f);
     pitchRingWritePos = 0;
     pendingOnset = false;
     samplesSincePendingOnset = 0;
