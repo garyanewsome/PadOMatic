@@ -11,7 +11,6 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
     instrumentModeBox.addItemList ({ "Guitar", "Bass" }, 1);
     addAndMakeVisible (instrumentModeBox);
     instrumentModeLabel.setJustificationType (juce::Justification::centred);
-    instrumentModeLabel.attachToComponent (&instrumentModeBox, false);
     addAndMakeVisible (instrumentModeLabel);
     instrumentModeAttachment = std::make_unique<ComboBoxAttachment> (
         audioProcessor.apvts, "instrumentMode", instrumentModeBox);
@@ -68,14 +67,21 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
     loadSampleButton.onClick = [this] { chooseSampleFile(); };
     addAndMakeVisible (loadSampleButton);
 
-    sampleNameLabel.setJustificationType (juce::Justification::centredLeft);
+    sampleNameLabel.setJustificationType (juce::Justification::centred);
+
+    // Dark lettering on the silver.
+    for (auto* label : { &instrumentModeLabel, &sampleNameLabel })
+    {
+        label->setColour (juce::Label::textColourId, VintageLookAndFeel::panel);
+        label->setFont (juce::FontOptions (15.0f, juce::Font::bold));
+    }
     addAndMakeVisible (sampleNameLabel);
 
     // The value boxes are built before the sliders join the editor, so have them
     // pick up its colours now.
     sendLookAndFeelChange();
 
-    setSize (700, 440);
+    setSize (700, 480);
     startTimerHz (4);
     timerCallback();
 }
@@ -89,34 +95,19 @@ GranularDiSynthAudioProcessorEditor::~GranularDiSynthAudioProcessorEditor()
 
 void GranularDiSynthAudioProcessorEditor::setUpModeSwitch()
 {
-    const char* names[] = { "Sample", "Mix", "Live" };
-    const char* tips[] = { "The cloud is made from the loaded sample.",
-                           "The cloud is made from both; set the balance with Blend.",
-                           "The cloud is made from what you play." };
-
     auto* parameter = audioProcessor.apvts.getParameter ("mode");
     modeAttachment = std::make_unique<juce::ParameterAttachment> (
         *parameter, [this] (float value) { showMode (juce::roundToInt (value)); });
 
-    for (int i = 0; i < (int) modeButtons.size(); ++i)
-    {
-        auto& button = modeButtons[(size_t) i];
-        button.setButtonText (names[i]);
-        button.setTooltip (tips[i]);
-        button.setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0)
-                                  | (i < 2 ? juce::Button::ConnectedOnRight : 0));
-        button.onClick = [this, i] { modeAttachment->setValueAsCompleteGesture ((float) i); };
-        addAndMakeVisible (button);
-    }
-
+    modeSwitch.onChange = [this] (int mode) { modeAttachment->setValueAsCompleteGesture ((float) mode); };
+    addAndMakeVisible (modeSwitch);
     modeAttachment->sendInitialUpdate();
 }
 
-// Lights the chosen button, and greys out what does nothing in that mode.
+// Sets the switch, and greys out what does nothing in that mode.
 void GranularDiSynthAudioProcessorEditor::showMode (int mode)
 {
-    for (int i = 0; i < (int) modeButtons.size(); ++i)
-        modeButtons[(size_t) i].setToggleState (i == mode, juce::dontSendNotification);
+    modeSwitch.setPosition (mode);
 
     for (auto& knob : knobs)
         if (knob.label.getText() == "Blend")
@@ -132,10 +123,38 @@ void GranularDiSynthAudioProcessorEditor::showMode (int mode)
 void GranularDiSynthAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId));
+    paintFaceplate (g, faceplate.toFloat());
 
     g.setColour (VintageLookAndFeel::cream);
     g.setFont (juce::FontOptions ("Georgia", 22.0f, juce::Font::italic));
     g.drawFittedText ("Granular-DI-Synth", getLocalBounds().removeFromTop (36), juce::Justification::centred, 1);
+}
+
+// Brushed aluminium, screwed on at the corners.
+void GranularDiSynthAudioProcessorEditor::paintFaceplate (juce::Graphics& g, juce::Rectangle<float> plate)
+{
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    g.fillRoundedRectangle (plate.translated (0.0f, 2.0f), 6.0f);
+    g.setGradientFill ({ juce::Colour (0xffdbd9d2), 0.0f, plate.getY(),
+                         juce::Colour (0xffa9a69e), 0.0f, plate.getBottom(), false });
+    g.fillRoundedRectangle (plate, 6.0f);
+
+    // The same grain on every repaint.
+    juce::Random grain (7);
+    for (float y = plate.getY() + 2.0f; y < plate.getBottom() - 2.0f; y += 1.0f)
+    {
+        g.setColour ((grain.nextBool() ? juce::Colours::white : juce::Colours::black).withAlpha (0.03f + 0.07f * grain.nextFloat()));
+        g.fillRect (plate.getX() + 2.0f, y, plate.getWidth() - 4.0f, 1.0f);
+    }
+
+    for (const float x : { plate.getX() + 10.0f, plate.getRight() - 10.0f })
+        for (const float y : { plate.getY() + 10.0f, plate.getBottom() - 10.0f })
+        {
+            g.setColour (juce::Colour (0xff6d6a64));
+            g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre ({ x, y }));
+            g.setColour (juce::Colour (0xff2e2b27));
+            g.drawLine (x - 2.5f, y + 2.5f, x + 2.5f, y - 2.5f, 1.2f);
+        }
 }
 
 void GranularDiSynthAudioProcessorEditor::resized()
@@ -143,21 +162,23 @@ void GranularDiSynthAudioProcessorEditor::resized()
     auto area = getLocalBounds().reduced (16);
     area.removeFromTop (36); // title
 
-    auto topRow = area.removeFromTop (60);
-    instrumentModeBox.setBounds (topRow.removeFromLeft (140).reduced (0, 16));
-    topRow.removeFromLeft (16);
-    loadSampleButton.setBounds (topRow.removeFromLeft (140).reduced (0, 16));
-    topRow.removeFromLeft (8);
-    sampleNameLabel.setBounds (topRow);
+    // The faceplate: instrument on the left half, sample on the right.
+    faceplate = area.removeFromTop (76);
+    auto plate = faceplate.reduced (24, 8);
+    auto left = plate.removeFromLeft (plate.getWidth() / 2);
 
-    auto toggles = area.removeFromTop (32);
-    auto modes = toggles.removeFromRight (240).reduced (0, 3);
-    for (auto& button : modeButtons)
-        button.setBounds (modes.removeFromLeft (80));
+    instrumentModeLabel.setBounds (left.removeFromTop (24));
+    instrumentModeBox.setBounds (left.removeFromTop (30).withSizeKeepingCentre (200, 28));
 
-    freezeButton.setBounds (toggles.removeFromLeft (100));
-    followPitchButton.setBounds (toggles.removeFromLeft (140));
-    area.removeFromTop (8);
+    sampleNameLabel.setBounds (plate.removeFromTop (24));
+    loadSampleButton.setBounds (plate.removeFromTop (30).withSizeKeepingCentre (200, 28));
+
+    area.removeFromTop (10);
+    auto toggles = area.removeFromTop (46);
+    modeSwitch.setBounds (toggles.removeFromRight (216));
+    freezeButton.setBounds (toggles.removeFromLeft (100).withHeight (28));
+    followPitchButton.setBounds (toggles.removeFromLeft (140).withHeight (28));
+    area.removeFromTop (6);
 
     const int rowHeight = area.getHeight() / 2;
     for (int row = 0; row < 2; ++row)

@@ -7,6 +7,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "PluginProcessor.h"
+#include "SlideSwitch.h"
 #include "VintageLookAndFeel.h"
 
 namespace granulardisynth
@@ -58,6 +59,7 @@ private:
 
     void setUpModeSwitch();
     void showMode (int mode);
+    void paintFaceplate (juce::Graphics&, juce::Rectangle<float> plate);
 
     static constexpr int knobsPerRow = 7;
     std::array<Knob, 2 * knobsPerRow - 1> knobs;
@@ -65,7 +67,10 @@ private:
     juce::ToggleButton freezeButton { "Freeze" }, followPitchButton { "Follow Pitch" };
     std::unique_ptr<ButtonAttachment> freezeAttachment, followPitchAttachment;
 
-    std::array<juce::TextButton, 3> modeButtons;
+    SlideSwitch modeSwitch { { "Sample", "Mix", "Live" },
+                             { "The cloud is made from the loaded sample.",
+                               "The cloud is made from both; set the balance with Blend.",
+                               "The cloud is made from what you play." } };
     std::unique_ptr<juce::ParameterAttachment> modeAttachment;
 
     juce::TooltipWindow tooltipWindow { this, 400 };
@@ -75,6 +80,7 @@ private:
 
     std::unique_ptr<juce::FileChooser> fileChooser;
     bool fileDragOver = false;
+    juce::Rectangle<int> faceplate;
 
     std::unique_ptr<ComboBoxAttachment> instrumentModeAttachment;
 
