@@ -1,9 +1,11 @@
 #include <cstdio>
 
-#include <juce_core/juce_core.h>
+#include <juce_events/juce_events.h>
 
 int main (int, char**)
 {
+    const juce::ScopedJuceInitialiser_GUI juceInit;
+
     juce::UnitTestRunner runner;
     runner.setAssertOnFailure (false);
     runner.runAllTests();

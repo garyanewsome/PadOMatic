@@ -6,6 +6,11 @@
 namespace granulardisynth
 {
 
+namespace
+{
+    const juce::Identifier samplePathProperty { "samplePath" };
+}
+
 GranularDiSynthAudioProcessor::GranularDiSynthAudioProcessor()
     : AudioProcessor (BusesProperties()
                            .withInput ("Input", juce::AudioChannelSet::stereo(), true)
@@ -105,10 +110,14 @@ void GranularDiSynthAudioProcessor::prepareToPlay (double sampleRate, int sample
 {
     currentSampleRate = sampleRate;
 
-    // Regenerate the default pluck at the real sample rate; a user-loaded
-    // sample is already resampled to it in loadSampleFile().
-    if (loadedSampleName == "Default Pluck")
-        loadDefaultPluckSample();
+    // Rebuild the sample for the real sample rate.
+    {
+        const juce::ScopedLock lock (sampleLock);
+        if (userSource != nullptr)
+            publishUserSample();
+        else
+            loadDefaultPluckSample();
+    }
 
     const auto profile = currentProfile();
     onsetDetector.prepare (sampleRate, profile);
@@ -258,11 +267,34 @@ void GranularDiSynthAudioProcessor::setStateInformation (const void* data, int s
 {
     std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
     if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
+    {
         apvts.replaceState (juce::ValueTree::fromXml (*xml));
+        restoreSample();
+    }
+}
+
+void GranularDiSynthAudioProcessor::restoreSample()
+{
+    const juce::String path = apvts.state.getProperty (samplePathProperty).toString();
+    if (path.isNotEmpty() && loadSampleFile (juce::File (path)))
+        return;
+
+    const juce::ScopedLock lock (sampleLock);
+    userSource = nullptr;
+    loadDefaultPluckSample();
+
+    // The path stays in the state, so the sample comes back if the file does.
+    if (path.isNotEmpty())
+    {
+        loadedSampleName = "Missing: " + juce::File (path).getFileName();
+        lastErrorMessage = "Could not load the saved sample: " + path;
+    }
 }
 
 bool GranularDiSynthAudioProcessor::loadSampleFile (const juce::File& file)
 {
+    const juce::ScopedLock lock (sampleLock);
+
     std::unique_ptr<juce::AudioFormatReader> reader (formatManager.createReaderFor (file));
     if (reader == nullptr)
     {
@@ -285,41 +317,50 @@ bool GranularDiSynthAudioProcessor::loadSampleFile (const juce::File& file)
     for (int ch = 0; ch < multiChannel.getNumChannels(); ++ch)
         mono->addFrom (0, 0, multiChannel, ch, 0, numSourceSamples, 1.0f / (float) multiChannel.getNumChannels());
 
-    // The loaded file's sample rate rarely matches the host's — resample
-    // now so GrainEngine's playback-ratio math (which assumes the source
-    // buffer lives at the processing sample rate) stays correct.
-    if (currentSampleRate > 0.0 && std::abs (reader->sampleRate - currentSampleRate) > 0.5)
-    {
-        const double ratio = reader->sampleRate / currentSampleRate;
-        const int numOutputSamples = std::max (1, (int) std::round ((double) numSourceSamples / ratio));
+    // Estimate the sample's own fundamental so grain playback can be
+    // pitch-shifted relative to it. Uses a local tracker, not the audio
+    // thread's PitchTracker member.
+    PitchTracker rootDetector;
+    rootDetector.prepare (reader->sampleRate, 40.0, 2000.0);
+    const int analysisWindow = std::min (numSourceSamples, (int) (reader->sampleRate * 0.05));
+    const double detectedRoot = analysisWindow > 256
+        ? rootDetector.detectFrequencyHz (mono->getReadPointer (0), analysisWindow)
+        : -1.0;
 
-        juce::AudioBuffer<float> padded (1, numSourceSamples + 8);
+    userSource = mono;
+    userSourceSampleRate = reader->sampleRate;
+    publishUserSample();
+
+    currentSampleRootFrequencyHz.store (detectedRoot > 0.0 ? detectedRoot : 220.0);
+    loadedSampleName = file.getFileNameWithoutExtension();
+    lastErrorMessage.clear();
+    apvts.state.setProperty (samplePathProperty, file.getFullPathName(), nullptr);
+    return true;
+}
+
+// Resamples the loaded file to the processing rate, which GrainEngine's
+// playback-ratio math assumes, and hands it to the audio thread.
+void GranularDiSynthAudioProcessor::publishUserSample()
+{
+    auto buffer = userSource;
+    if (currentSampleRate > 0.0 && std::abs (userSourceSampleRate - currentSampleRate) > 0.5)
+    {
+        const double ratio = userSourceSampleRate / currentSampleRate;
+        const int numOutputSamples = std::max (1, (int) std::round ((double) userSource->getNumSamples() / ratio));
+
+        juce::AudioBuffer<float> padded (1, userSource->getNumSamples() + 8);
         padded.clear();
-        padded.copyFrom (0, 0, *mono, 0, 0, numSourceSamples);
+        padded.copyFrom (0, 0, *buffer, 0, 0, userSource->getNumSamples());
 
         auto resampled = std::make_shared<juce::AudioBuffer<float>> (1, numOutputSamples);
         juce::LagrangeInterpolator interpolator;
         interpolator.reset();
         interpolator.process (ratio, padded.getReadPointer (0), resampled->getWritePointer (0), numOutputSamples);
 
-        mono = resampled;
+        buffer = resampled;
     }
 
-    // Estimate the sample's own fundamental so grain playback can be
-    // pitch-shifted relative to it. Uses a local tracker, not the audio
-    // thread's PitchTracker member, since this runs on the message thread.
-    PitchTracker rootDetector;
-    rootDetector.prepare (currentSampleRate, 40.0, 2000.0);
-    const int analysisWindow = std::min (mono->getNumSamples(), (int) (currentSampleRate * 0.05));
-    const double detectedRoot = analysisWindow > 256
-        ? rootDetector.detectFrequencyHz (mono->getReadPointer (0), analysisWindow)
-        : -1.0;
-
-    std::atomic_store (&currentSample, std::shared_ptr<const juce::AudioBuffer<float>> (mono));
-    currentSampleRootFrequencyHz.store (detectedRoot > 0.0 ? detectedRoot : 220.0);
-    loadedSampleName = file.getFileNameWithoutExtension();
-    lastErrorMessage.clear();
-    return true;
+    std::atomic_store (&currentSample, std::shared_ptr<const juce::AudioBuffer<float>> (buffer));
 }
 
 } // namespace granulardisynth

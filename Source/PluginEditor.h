@@ -14,6 +14,7 @@ namespace granulardisynth
 // load-sample button. No custom LookAndFeel or layout investment yet —
 // see docs/SPEC.md "Non-goals" on why that's intentional for now.
 class GranularDiSynthAudioProcessorEditor : public juce::AudioProcessorEditor,
+                                             public juce::FileDragAndDropTarget,
                                              private juce::Timer
 {
 public:
@@ -22,10 +23,17 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void paintOverChildren (juce::Graphics&) override;
+
+    bool isInterestedInFileDrag (const juce::StringArray& files) override;
+    void fileDragEnter (const juce::StringArray&, int, int) override;
+    void fileDragExit (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray& files, int, int) override;
 
 private:
     void timerCallback() override;
     void chooseSampleFile();
+    void loadSample (const juce::File& file);
 
     GranularDiSynthAudioProcessor& audioProcessor;
 
@@ -41,6 +49,7 @@ private:
     juce::Label sampleNameLabel;
 
     std::unique_ptr<juce::FileChooser> fileChooser;
+    bool fileDragOver = false;
 
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;

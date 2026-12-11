@@ -105,16 +105,55 @@ void GranularDiSynthAudioProcessorEditor::chooseSampleFile()
     fileChooser->launchAsync (flags, [this] (const juce::FileChooser& chooser)
     {
         const auto file = chooser.getResult();
-        if (file != juce::File() && ! audioProcessor.loadSampleFile (file))
-        {
-            juce::AlertWindow::showAsync (
-                juce::MessageBoxOptions()
-                    .withIconType (juce::MessageBoxIconType::WarningIcon)
-                    .withTitle ("Couldn't load sample")
-                    .withMessage (audioProcessor.getLastErrorMessage()),
-                nullptr);
-        }
+        if (file != juce::File())
+            loadSample (file);
     });
+}
+
+void GranularDiSynthAudioProcessorEditor::loadSample (const juce::File& file)
+{
+    if (! audioProcessor.loadSampleFile (file))
+    {
+        juce::AlertWindow::showAsync (
+            juce::MessageBoxOptions()
+                .withIconType (juce::MessageBoxIconType::WarningIcon)
+                .withTitle ("Couldn't load sample")
+                .withMessage (audioProcessor.getLastErrorMessage()),
+            nullptr);
+    }
+}
+
+bool GranularDiSynthAudioProcessorEditor::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    return files.size() == 1 && GranularDiSynthAudioProcessor::isSupportedSampleFile (juce::File (files[0]));
+}
+
+void GranularDiSynthAudioProcessorEditor::fileDragEnter (const juce::StringArray&, int, int)
+{
+    fileDragOver = true;
+    repaint();
+}
+
+void GranularDiSynthAudioProcessorEditor::fileDragExit (const juce::StringArray&)
+{
+    fileDragOver = false;
+    repaint();
+}
+
+void GranularDiSynthAudioProcessorEditor::filesDropped (const juce::StringArray& files, int, int)
+{
+    fileDragOver = false;
+    repaint();
+    loadSample (juce::File (files[0]));
+}
+
+void GranularDiSynthAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
+{
+    if (fileDragOver)
+    {
+        g.setColour (juce::Colours::white);
+        g.drawRect (getLocalBounds(), 3);
+    }
 }
 
 } // namespace granulardisynth

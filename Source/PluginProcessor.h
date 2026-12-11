@@ -47,14 +47,26 @@ public:
 
     // --- Granular-DI-Synth-specific API, used by the editor -------------
 
-    // Loads a sample from disk on the message thread, mixes it to mono,
+    // Loads a sample from disk (never on the audio thread), mixes it to mono,
     // auto-detects its root pitch, and atomically publishes it to the
-    // audio thread. Returns false (and sets getLastErrorMessage()) on
-    // failure — playback keeps using whatever sample was loaded before.
+    // audio thread. The path is saved with the session. Returns false (and
+    // sets getLastErrorMessage()) on failure — playback keeps using whatever
+    // sample was loaded before.
     bool loadSampleFile (const juce::File& file);
 
-    juce::String getLoadedSampleName() const { return loadedSampleName; }
-    juce::String getLastErrorMessage() const { return lastErrorMessage; }
+    static bool isSupportedSampleFile (const juce::File& file)
+    {
+        return file.hasFileExtension (sampleFileExtensions);
+    }
+
+    static constexpr const char* sampleFileExtensions = "wav;aif;aiff;flac";
+
+    juce::String getLoadedSampleName() const   { const juce::ScopedLock lock (sampleLock); return loadedSampleName; }
+    juce::String getLastErrorMessage() const   { const juce::ScopedLock lock (sampleLock); return lastErrorMessage; }
+
+    // The sample as the grain engine sees it, at the processing sample rate.
+    int getSampleLength() const                { return std::atomic_load (&currentSample)->getNumSamples(); }
+    double getSampleRootFrequencyHz() const    { return currentSampleRootFrequencyHz.load(); }
 
     juce::AudioProcessorValueTreeState apvts;
 
@@ -62,6 +74,8 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
     void loadDefaultPluckSample();
+    void publishUserSample();
+    void restoreSample();
     InstrumentProfile currentProfile() const;
     void applyProfileIfChanged();
 
@@ -77,8 +91,14 @@ private:
     std::shared_ptr<const juce::AudioBuffer<float>> currentSample;
     std::atomic<double> currentSampleRootFrequencyHz { 220.0 };
 
-    // Message-thread-only (set in loadSampleFile, read by the editor) —
-    // never touched by the audio thread, so no synchronization needed.
+    // The loaded file at its own sample rate, so it can be resampled again
+    // if the host changes rate. Null while the default pluck is in use.
+    std::shared_ptr<const juce::AudioBuffer<float>> userSource;
+    double userSourceSampleRate = 0.0;
+
+    // Guards the members around it: hosts may restore state off the message
+    // thread. The audio thread never takes it.
+    juce::CriticalSection sampleLock;
     juce::String loadedSampleName { "Default Pluck" };
     juce::String lastErrorMessage;
 

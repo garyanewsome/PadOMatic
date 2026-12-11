@@ -8,6 +8,12 @@ just played.
 See [docs/SPEC.md](docs/SPEC.md) for the full design (signal flow, why
 guitar and bass need different tracking profiles, parameters, roadmap).
 
+## Samples
+
+Drop a `.wav`, `.aif` or `.flac` onto the plugin window, or use **Load
+Sample...**. The session saves the file's path (not the audio), so keep the
+file where it is.
+
 ## Building
 
 ```bash

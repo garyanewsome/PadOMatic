@@ -78,7 +78,8 @@ target_link_libraries(GranularDiSynthPlugin
 )
 
 # ---------------------------------------------------------------------------
-# Tests: pure-logic unit tests, does not link the plugin shell.
+# Tests: DSP unit tests, plus the processor compiled straight in so sample
+# loading and saved state can be checked without a host.
 # ---------------------------------------------------------------------------
 enable_testing()
 
@@ -87,6 +88,9 @@ add_executable(GranularDiSynthTests
     Tests/OnsetDetectorTests.cpp
     Tests/PitchTrackerTests.cpp
     Tests/GrainEngineTests.cpp
+    Tests/SampleLoadingTests.cpp
+    Source/PluginProcessor.cpp
+    Source/PluginEditor.cpp
 )
 
 target_link_libraries(GranularDiSynthTests
@@ -95,6 +99,14 @@ target_link_libraries(GranularDiSynthTests
         juce::juce_core
         juce::juce_audio_basics
         juce::juce_audio_formats
+        juce::juce_audio_utils
+        juce::juce_audio_processors
+        juce::juce_gui_basics
+)
+
+target_compile_definitions(GranularDiSynthTests PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
 )
 
 add_test(NAME GranularDiSynthTests COMMAND GranularDiSynthTests)
