@@ -4,7 +4,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
-namespace granulardisynth
+namespace padomatic
 {
 
 // Old studio gear: a dark walnut face, cream lettering, black bakelite knobs
@@ -135,4 +135,4 @@ public:
     }
 };
 
-} // namespace granulardisynth
+} // namespace padomatic

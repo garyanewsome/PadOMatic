@@ -15,16 +15,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/_deps
-          key: ${{ runner.os }}-granulardisynth-deps-${{ hashFiles('CMakeLists.txt') }}
+          key: ${{ runner.os }}-padomatic-deps-${{ hashFiles('CMakeLists.txt') }}
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build unit tests
-        run: cmake --build build --target GranularDiSynthTests -j 4
+        run: cmake --build build --target PadOMaticTests -j 4
 
       - name: Run unit tests
-        run: ./build/GranularDiSynthTests
+        run: ./build/PadOMaticTests
 
   release:
     name: Build & publish release artifacts
@@ -52,17 +52,20 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/_deps
-          key: ${{ runner.os }}-granulardisynth-deps-${{ hashFiles('CMakeLists.txt') }}
+          key: ${{ runner.os }}-padomatic-deps-${{ hashFiles('CMakeLists.txt') }}
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build plugin formats
-        run: cmake --build build --target GranularDiSynthPlugin_Standalone GranularDiSynthPlugin_VST3 GranularDiSynthPlugin_AU -j 4
+        run: cmake --build build --target PadOMaticPlugin_Standalone PadOMaticPlugin_VST3 PadOMaticPlugin_AU -j 4
 
+      # JUCE adds a file to the VST3 after signing it, which breaks the
+      # signature on a clean build; sign everything again.
       - name: Package artifacts
         run: |
-          cd build/GranularDiSynthPlugin_artefacts/Release
+          codesign --force --sign - build/PadOMaticPlugin_artefacts/Release/*/Pad-O-Matic.*
+          cd build/PadOMaticPlugin_artefacts/Release
           ditto -c -k --sequesterRsrc VST3/Pad-O-Matic.vst3 Pad-O-Matic-macOS-VST3.zip
           ditto -c -k --sequesterRsrc AU/Pad-O-Matic.component Pad-O-Matic-macOS-AU.zip
           ditto -c -k --sequesterRsrc Standalone/Pad-O-Matic.app Pad-O-Matic-macOS-Standalone.zip
@@ -71,6 +74,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            build/GranularDiSynthPlugin_artefacts/Release/Pad-O-Matic-macOS-VST3.zip
-            build/GranularDiSynthPlugin_artefacts/Release/Pad-O-Matic-macOS-AU.zip
-            build/GranularDiSynthPlugin_artefacts/Release/Pad-O-Matic-macOS-Standalone.zip
+            build/PadOMaticPlugin_artefacts/Release/Pad-O-Matic-macOS-VST3.zip
+            build/PadOMaticPlugin_artefacts/Release/Pad-O-Matic-macOS-AU.zip
+            build/PadOMaticPlugin_artefacts/Release/Pad-O-Matic-macOS-Standalone.zip

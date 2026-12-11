@@ -6,7 +6,7 @@
 
 #include "../Profile/InstrumentProfile.h"
 
-namespace granulardisynth
+namespace padomatic
 {
 
 // Envelope-based transient detector. Tracks a fast envelope (attack-only,
@@ -126,4 +126,4 @@ private:
     bool armed = true;
 };
 
-} // namespace granulardisynth
+} // namespace padomatic

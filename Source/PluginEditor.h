@@ -10,19 +10,19 @@
 #include "SlideSwitch.h"
 #include "VintageLookAndFeel.h"
 
-namespace granulardisynth
+namespace padomatic
 {
 
 // Deliberately minimal: knobs bound straight to APVTS parameters plus a
 // load-sample button. No custom LookAndFeel or layout investment yet —
 // see docs/SPEC.md "Non-goals" on why that's intentional for now.
-class GranularDiSynthAudioProcessorEditor : public juce::AudioProcessorEditor,
+class PadOMaticAudioProcessorEditor : public juce::AudioProcessorEditor,
                                              public juce::FileDragAndDropTarget,
                                              private juce::Timer
 {
 public:
-    explicit GranularDiSynthAudioProcessorEditor (GranularDiSynthAudioProcessor&);
-    ~GranularDiSynthAudioProcessorEditor() override;
+    explicit PadOMaticAudioProcessorEditor (PadOMaticAudioProcessor&);
+    ~PadOMaticAudioProcessorEditor() override;
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -38,7 +38,7 @@ private:
     void chooseSampleFile();
     void loadSample (const juce::File& file);
 
-    GranularDiSynthAudioProcessor& audioProcessor;
+    PadOMaticAudioProcessor& audioProcessor;
 
     // Declared before the controls, so it outlives them.
     VintageLookAndFeel lookAndFeel;
@@ -84,7 +84,7 @@ private:
 
     std::unique_ptr<ComboBoxAttachment> instrumentModeAttachment;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GranularDiSynthAudioProcessorEditor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PadOMaticAudioProcessorEditor)
 };
 
-} // namespace granulardisynth
+} // namespace padomatic

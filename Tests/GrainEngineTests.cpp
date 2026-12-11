@@ -6,7 +6,7 @@
 
 #include "Grain/GrainEngine.h"
 
-using namespace granulardisynth;
+using namespace padomatic;
 
 namespace
 {
@@ -23,7 +23,7 @@ std::shared_ptr<juce::AudioBuffer<float>> makeSineSample (double freqHz, double 
 class GrainEngineTests : public juce::UnitTest
 {
 public:
-    GrainEngineTests() : juce::UnitTest ("GrainEngine", "GranularDiSynth") {}
+    GrainEngineTests() : juce::UnitTest ("GrainEngine", "PadOMatic") {}
 
     void runTest() override
     {

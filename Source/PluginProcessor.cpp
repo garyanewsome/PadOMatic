@@ -3,7 +3,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
-namespace granulardisynth
+namespace padomatic
 {
 
 namespace
@@ -11,7 +11,7 @@ namespace
     const juce::Identifier samplePathProperty { "samplePath" };
 }
 
-GranularDiSynthAudioProcessor::GranularDiSynthAudioProcessor()
+PadOMaticAudioProcessor::PadOMaticAudioProcessor()
     : AudioProcessor (BusesProperties()
                            .withInput ("Input", juce::AudioChannelSet::stereo(), true)
                            .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
@@ -40,7 +40,7 @@ GranularDiSynthAudioProcessor::GranularDiSynthAudioProcessor()
     loadDefaultPadSample();
 }
 
-juce::AudioProcessorValueTreeState::ParameterLayout GranularDiSynthAudioProcessor::createParameterLayout()
+juce::AudioProcessorValueTreeState::ParameterLayout PadOMaticAudioProcessor::createParameterLayout()
 {
     using Range = juce::NormalisableRange<float>;
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
@@ -104,13 +104,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout GranularDiSynthAudioProcesso
     return { params.begin(), params.end() };
 }
 
-InstrumentProfile GranularDiSynthAudioProcessor::currentProfile() const
+InstrumentProfile PadOMaticAudioProcessor::currentProfile() const
 {
     const int modeIndex = instrumentModeParam != nullptr ? (int) std::lround (instrumentModeParam->load()) : 0;
     return modeIndex == 1 ? InstrumentProfile::bass() : InstrumentProfile::guitar();
 }
 
-void GranularDiSynthAudioProcessor::loadDefaultPadSample()
+void PadOMaticAudioProcessor::loadDefaultPadSample()
 {
     // Two seconds of a soft, slowly beating A. Both pitches complete whole
     // cycles, so it loops without a click.
@@ -136,7 +136,7 @@ void GranularDiSynthAudioProcessor::loadDefaultPadSample()
     loadedSampleName = "Default Pad";
 }
 
-void GranularDiSynthAudioProcessor::applyProfileIfChanged()
+void PadOMaticAudioProcessor::applyProfileIfChanged()
 {
     const int modeIndex = (int) std::lround (instrumentModeParam->load());
     if (modeIndex == lastAppliedInstrumentModeIndex)
@@ -146,7 +146,7 @@ void GranularDiSynthAudioProcessor::applyProfileIfChanged()
     cloud.setProfile (currentProfile());
 }
 
-CloudParams GranularDiSynthAudioProcessor::currentCloudParams() const
+CloudParams PadOMaticAudioProcessor::currentCloudParams() const
 {
     CloudParams p;
     p.grain.density = densityParam->load();
@@ -167,12 +167,12 @@ CloudParams GranularDiSynthAudioProcessor::currentCloudParams() const
     return p;
 }
 
-double GranularDiSynthAudioProcessor::getTailLengthSeconds() const
+double PadOMaticAudioProcessor::getTailLengthSeconds() const
 {
     return sustainParam->load() + 4.0;
 }
 
-void GranularDiSynthAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+void PadOMaticAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
 
@@ -195,7 +195,7 @@ void GranularDiSynthAudioProcessor::prepareToPlay (double sampleRate, int sample
     cloud.setSource (std::atomic_load (&currentSample), currentSampleRootFrequencyHz.load());
 }
 
-bool GranularDiSynthAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+bool PadOMaticAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto out = layouts.getMainOutputChannelSet();
     if (out != juce::AudioChannelSet::stereo() && out != juce::AudioChannelSet::mono())
@@ -208,7 +208,7 @@ bool GranularDiSynthAudioProcessor::isBusesLayoutSupported (const BusesLayout& l
     return true;
 }
 
-void GranularDiSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void PadOMaticAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 
@@ -266,19 +266,19 @@ void GranularDiSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buff
     }
 }
 
-juce::AudioProcessorEditor* GranularDiSynthAudioProcessor::createEditor()
+juce::AudioProcessorEditor* PadOMaticAudioProcessor::createEditor()
 {
-    return new GranularDiSynthAudioProcessorEditor (*this);
+    return new PadOMaticAudioProcessorEditor (*this);
 }
 
-void GranularDiSynthAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
+void PadOMaticAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
 }
 
-void GranularDiSynthAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
+void PadOMaticAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     std::unique_ptr<juce::XmlElement> xml (getXmlFromBinary (data, sizeInBytes));
     if (xml != nullptr && xml->hasTagName (apvts.state.getType()))
@@ -288,7 +288,7 @@ void GranularDiSynthAudioProcessor::setStateInformation (const void* data, int s
     }
 }
 
-void GranularDiSynthAudioProcessor::restoreSample()
+void PadOMaticAudioProcessor::restoreSample()
 {
     const juce::String path = apvts.state.getProperty (samplePathProperty).toString();
     if (path.isNotEmpty() && loadSampleFile (juce::File (path)))
@@ -306,7 +306,7 @@ void GranularDiSynthAudioProcessor::restoreSample()
     }
 }
 
-bool GranularDiSynthAudioProcessor::loadSampleFile (const juce::File& file)
+bool PadOMaticAudioProcessor::loadSampleFile (const juce::File& file)
 {
     const juce::ScopedLock lock (sampleLock);
 
@@ -365,7 +365,7 @@ bool GranularDiSynthAudioProcessor::loadSampleFile (const juce::File& file)
 
 // Resamples the loaded file to the processing rate, which GrainEngine's
 // playback-ratio math assumes, and hands it to the audio thread.
-void GranularDiSynthAudioProcessor::publishUserSample()
+void PadOMaticAudioProcessor::publishUserSample()
 {
     auto buffer = userSource;
     if (currentSampleRate > 0.0 && std::abs (userSourceSampleRate - currentSampleRate) > 0.5)
@@ -388,9 +388,9 @@ void GranularDiSynthAudioProcessor::publishUserSample()
     std::atomic_store (&currentSample, std::shared_ptr<const juce::AudioBuffer<float>> (buffer));
 }
 
-} // namespace granulardisynth
+} // namespace padomatic
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
-    return new granulardisynth::GranularDiSynthAudioProcessor();
+    return new padomatic::PadOMaticAudioProcessor();
 }

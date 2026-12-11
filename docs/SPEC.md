@@ -87,14 +87,14 @@ audio-processor/GUI dependencies, so the DSP is unit-testable in isolation;
 a thin `Plugin` target wraps it as a real VST3/AU/Standalone.
 
 ```
-GranularDiSynthCore (static lib)
+PadOMaticCore (static lib)
   Onset/OnsetDetector       — envelope-based transient detection
   Pitch/PitchTracker        — YIN pitch estimation
   Grain/GrainVoice          — single grain: position, length, pitch ratio, pan, envelope
   Grain/GrainEngine         — voice pool, scheduling, rendering
   Profile/InstrumentProfile — Guitar / Bass parameter presets
 
-GranularDiSynthPlugin (JUCE plugin: VST3, AU, Standalone)
+PadOMaticPlugin (JUCE plugin: VST3, AU, Standalone)
   PluginProcessor — owns Core objects + APVTS, does the mixing or generative rendering
   PluginEditor    — minimal controls; no custom UI investment yet (see below)
 ```

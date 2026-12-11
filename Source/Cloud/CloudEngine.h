@@ -11,7 +11,7 @@
 #include "Pitch/PitchTracker.h"
 #include "Profile/InstrumentProfile.h"
 
-namespace granulardisynth
+namespace padomatic
 {
 
 struct CloudParams
@@ -230,4 +230,4 @@ private:
     double heldHz = -1.0;
 };
 
-} // namespace granulardisynth
+} // namespace padomatic

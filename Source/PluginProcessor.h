@@ -11,14 +11,14 @@
 #include "Pitch/PitchTracker.h"
 #include "Profile/InstrumentProfile.h"
 
-namespace granulardisynth
+namespace padomatic
 {
 
-class GranularDiSynthAudioProcessor : public juce::AudioProcessor
+class PadOMaticAudioProcessor : public juce::AudioProcessor
 {
 public:
-    GranularDiSynthAudioProcessor();
-    ~GranularDiSynthAudioProcessor() override = default;
+    PadOMaticAudioProcessor();
+    ~PadOMaticAudioProcessor() override = default;
 
     // --- AudioProcessor ------------------------------------------------
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
@@ -125,7 +125,7 @@ private:
     std::atomic<float>* dryWetParam = nullptr;
     std::atomic<float>* outputGainParam = nullptr;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (GranularDiSynthAudioProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PadOMaticAudioProcessor)
 };
 
-} // namespace granulardisynth
+} // namespace padomatic

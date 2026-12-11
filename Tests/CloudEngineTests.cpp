@@ -4,7 +4,7 @@
 
 #include "Cloud/CloudEngine.h"
 
-using namespace granulardisynth;
+using namespace padomatic;
 
 namespace
 {
@@ -12,7 +12,7 @@ namespace
 class CloudEngineTests : public juce::UnitTest
 {
 public:
-    CloudEngineTests() : juce::UnitTest ("CloudEngine", "GranularDiSynth") {}
+    CloudEngineTests() : juce::UnitTest ("CloudEngine", "PadOMatic") {}
 
     static constexpr double sampleRate = 44100.0;
 

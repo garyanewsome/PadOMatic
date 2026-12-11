@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace granulardisynth
+namespace padomatic
 {
 
 // One grain: a short, windowed read from the source sample. Owned and
@@ -39,4 +39,4 @@ struct GrainVoice
     }
 };
 
-} // namespace granulardisynth
+} // namespace padomatic

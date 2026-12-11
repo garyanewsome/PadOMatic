@@ -10,7 +10,7 @@
 
 #include "GrainVoice.h"
 
-namespace granulardisynth
+namespace padomatic
 {
 
 struct GrainParams
@@ -237,4 +237,4 @@ private:
     std::array<GrainVoice, maxVoices> voices;
 };
 
-} // namespace granulardisynth
+} // namespace padomatic

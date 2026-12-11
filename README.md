@@ -1,6 +1,6 @@
 # Pad-O-Matic
 
-(Formerly Granular-DI-Synth; the folder and build targets keep the old name.)
+(Formerly Granular-DI-Synth.)
 
 Play a guitar or bass into it and get a lush, sustained granular cloud that
 carries on after the note.
@@ -19,11 +19,20 @@ Drop a `.wav`, `.aif` or `.flac` onto the plugin window, or use **Load
 Sample...**. The session saves the file's path (not the audio), so keep the
 file where it is.
 
+## Installing on another Mac
+
+Needs the Xcode command line tools and CMake. This builds the VST3, copies it to
+`~/Library/Audio/Plug-Ins/VST3` and signs it (quit your DAW first):
+
+```bash
+./scripts/install-vst3.sh
+```
+
 ## Building
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target GranularDiSynthPlugin_Standalone -j 4
+cmake --build build --target PadOMaticPlugin_Standalone -j 4
 ```
 
 First configure fetches JUCE 9.0.0 via `FetchContent` — that step needs
@@ -32,8 +41,8 @@ network access and takes a few minutes.
 ## Testing
 
 ```bash
-cmake --build build --target GranularDiSynthTests -j 4
-./build/GranularDiSynthTests
+cmake --build build --target PadOMaticTests -j 4
+./build/PadOMaticTests
 ```
 
 ## Releasing

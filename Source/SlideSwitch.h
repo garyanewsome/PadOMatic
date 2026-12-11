@@ -6,7 +6,7 @@
 
 #include "VintageLookAndFeel.h"
 
-namespace granulardisynth
+namespace padomatic
 {
 
 // A slide switch: a chrome handle in a slot, with each position's name under
@@ -99,4 +99,4 @@ private:
     int position = 0;
 };
 
-} // namespace granulardisynth
+} // namespace padomatic

@@ -2,7 +2,7 @@
 
 #include "PluginProcessor.h"
 
-namespace granulardisynth
+namespace padomatic
 {
 
 class SampleLoadingTests : public juce::UnitTest
@@ -19,7 +19,7 @@ public:
 
         juce::MemoryBlock saved;
         {
-            GranularDiSynthAudioProcessor processor;
+            PadOMaticAudioProcessor processor;
             processor.prepareToPlay (44100.0, 512);
             expect (processor.loadSampleFile (file));
             processor.getStateInformation (saved);
@@ -27,7 +27,7 @@ public:
 
         beginTest ("A saved session brings its sample back");
         {
-            GranularDiSynthAudioProcessor processor;
+            PadOMaticAudioProcessor processor;
             processor.setStateInformation (saved.getData(), (int) saved.getSize());
             expectEquals (processor.getLoadedSampleName(), file.getFileNameWithoutExtension());
             expectWithinAbsoluteError (processor.getSampleRootFrequencyHz(), 330.0, 3.0);
@@ -35,7 +35,7 @@ public:
 
         beginTest ("The sample is resampled when the host rate is set after loading");
         {
-            GranularDiSynthAudioProcessor processor;
+            PadOMaticAudioProcessor processor;
             processor.setStateInformation (saved.getData(), (int) saved.getSize());
             processor.prepareToPlay (96000.0, 512);
             expectWithinAbsoluteError (processor.getSampleLength(), 96000, 2);
@@ -46,7 +46,7 @@ public:
 
         beginTest ("A state with no sample goes back to the default pad");
         {
-            GranularDiSynthAudioProcessor fresh, processor;
+            PadOMaticAudioProcessor fresh, processor;
             juce::MemoryBlock empty;
             fresh.getStateInformation (empty);
 
@@ -60,7 +60,7 @@ public:
             // The sample is 330 Hz and the input 196 Hz.
             auto share = [&] (int mode, float blend)
             {
-                GranularDiSynthAudioProcessor processor;
+                PadOMaticAudioProcessor processor;
                 processor.setPlayConfigDetails (1, 2, 44100.0, 512);
                 auto set = [&] (const char* id, float value)
                 {
@@ -108,7 +108,7 @@ public:
         {
             expect (file.deleteFile());
 
-            GranularDiSynthAudioProcessor processor;
+            PadOMaticAudioProcessor processor;
             processor.setStateInformation (saved.getData(), (int) saved.getSize());
             expectEquals (processor.getLoadedSampleName(), "Missing: " + file.getFileName());
             expect (processor.getLastErrorMessage().isNotEmpty());
@@ -117,7 +117,7 @@ public:
             processor.getStateInformation (resaved);
             writeSine (file, 44100.0, 330.0);
 
-            GranularDiSynthAudioProcessor later;
+            PadOMaticAudioProcessor later;
             later.setStateInformation (resaved.getData(), (int) resaved.getSize());
             expectEquals (later.getLoadedSampleName(), file.getFileNameWithoutExtension());
         }
@@ -144,4 +144,4 @@ private:
 
 static SampleLoadingTests sampleLoadingTests;
 
-} // namespace granulardisynth
+} // namespace padomatic

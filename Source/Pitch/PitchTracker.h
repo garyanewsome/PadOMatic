@@ -3,7 +3,7 @@
 #include <cmath>
 #include <vector>
 
-namespace granulardisynth
+namespace padomatic
 {
 
 // YIN pitch estimation (de Cheveigné & Kawahara, 2002). Monophonic only —
@@ -121,4 +121,4 @@ private:
     std::vector<double> cmnd;
 };
 
-} // namespace granulardisynth
+} // namespace padomatic

@@ -1,9 +1,9 @@
 #include "PluginEditor.h"
 
-namespace granulardisynth
+namespace padomatic
 {
 
-GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (GranularDiSynthAudioProcessor& p)
+PadOMaticAudioProcessorEditor::PadOMaticAudioProcessorEditor (PadOMaticAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
     setLookAndFeel (&lookAndFeel);
@@ -86,14 +86,14 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
     timerCallback();
 }
 
-GranularDiSynthAudioProcessorEditor::~GranularDiSynthAudioProcessorEditor()
+PadOMaticAudioProcessorEditor::~PadOMaticAudioProcessorEditor()
 {
     stopTimer();
     tooltipWindow.setLookAndFeel (nullptr);
     setLookAndFeel (nullptr);
 }
 
-void GranularDiSynthAudioProcessorEditor::setUpModeSwitch()
+void PadOMaticAudioProcessorEditor::setUpModeSwitch()
 {
     auto* parameter = audioProcessor.apvts.getParameter ("mode");
     modeAttachment = std::make_unique<juce::ParameterAttachment> (
@@ -105,7 +105,7 @@ void GranularDiSynthAudioProcessorEditor::setUpModeSwitch()
 }
 
 // Sets the switch, and greys out what does nothing in that mode.
-void GranularDiSynthAudioProcessorEditor::showMode (int mode)
+void PadOMaticAudioProcessorEditor::showMode (int mode)
 {
     modeSwitch.setPosition (mode);
 
@@ -120,7 +120,7 @@ void GranularDiSynthAudioProcessorEditor::showMode (int mode)
     followPitchButton.setEnabled (mode != 2);
 }
 
-void GranularDiSynthAudioProcessorEditor::paint (juce::Graphics& g)
+void PadOMaticAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId));
     paintFaceplate (g, faceplate.toFloat());
@@ -131,7 +131,7 @@ void GranularDiSynthAudioProcessorEditor::paint (juce::Graphics& g)
 }
 
 // Brushed aluminium, screwed on at the corners.
-void GranularDiSynthAudioProcessorEditor::paintFaceplate (juce::Graphics& g, juce::Rectangle<float> plate)
+void PadOMaticAudioProcessorEditor::paintFaceplate (juce::Graphics& g, juce::Rectangle<float> plate)
 {
     g.setColour (juce::Colours::black.withAlpha (0.45f));
     g.fillRoundedRectangle (plate.translated (0.0f, 2.0f), 6.0f);
@@ -157,7 +157,7 @@ void GranularDiSynthAudioProcessorEditor::paintFaceplate (juce::Graphics& g, juc
         }
 }
 
-void GranularDiSynthAudioProcessorEditor::resized()
+void PadOMaticAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds().reduced (16);
     area.removeFromTop (36); // title
@@ -201,14 +201,14 @@ void GranularDiSynthAudioProcessorEditor::resized()
     }
 }
 
-void GranularDiSynthAudioProcessorEditor::timerCallback()
+void PadOMaticAudioProcessorEditor::timerCallback()
 {
     auto name = audioProcessor.getLoadedSampleName();
     if (sampleNameLabel.getText() != name)
         sampleNameLabel.setText (name, juce::dontSendNotification);
 }
 
-void GranularDiSynthAudioProcessorEditor::chooseSampleFile()
+void PadOMaticAudioProcessorEditor::chooseSampleFile()
 {
     fileChooser = std::make_unique<juce::FileChooser> (
         "Load a sample to granulate", juce::File(), "*.wav;*.aif;*.aiff;*.flac");
@@ -223,7 +223,7 @@ void GranularDiSynthAudioProcessorEditor::chooseSampleFile()
     });
 }
 
-void GranularDiSynthAudioProcessorEditor::loadSample (const juce::File& file)
+void PadOMaticAudioProcessorEditor::loadSample (const juce::File& file)
 {
     if (! audioProcessor.loadSampleFile (file))
     {
@@ -236,31 +236,31 @@ void GranularDiSynthAudioProcessorEditor::loadSample (const juce::File& file)
     }
 }
 
-bool GranularDiSynthAudioProcessorEditor::isInterestedInFileDrag (const juce::StringArray& files)
+bool PadOMaticAudioProcessorEditor::isInterestedInFileDrag (const juce::StringArray& files)
 {
-    return files.size() == 1 && GranularDiSynthAudioProcessor::isSupportedSampleFile (juce::File (files[0]));
+    return files.size() == 1 && PadOMaticAudioProcessor::isSupportedSampleFile (juce::File (files[0]));
 }
 
-void GranularDiSynthAudioProcessorEditor::fileDragEnter (const juce::StringArray&, int, int)
+void PadOMaticAudioProcessorEditor::fileDragEnter (const juce::StringArray&, int, int)
 {
     fileDragOver = true;
     repaint();
 }
 
-void GranularDiSynthAudioProcessorEditor::fileDragExit (const juce::StringArray&)
+void PadOMaticAudioProcessorEditor::fileDragExit (const juce::StringArray&)
 {
     fileDragOver = false;
     repaint();
 }
 
-void GranularDiSynthAudioProcessorEditor::filesDropped (const juce::StringArray& files, int, int)
+void PadOMaticAudioProcessorEditor::filesDropped (const juce::StringArray& files, int, int)
 {
     fileDragOver = false;
     repaint();
     loadSample (juce::File (files[0]));
 }
 
-void GranularDiSynthAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
+void PadOMaticAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
 {
     if (fileDragOver)
     {
@@ -269,4 +269,4 @@ void GranularDiSynthAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
     }
 }
 
-} // namespace granulardisynth
+} // namespace padomatic
