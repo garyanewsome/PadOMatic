@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: Build & test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE (FetchContent)
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-granulardisynth-deps-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build unit tests
+        run: cmake --build build --target GranularDiSynthTests -j 4
+
+      - name: Run unit tests
+        run: ./build/GranularDiSynthTests
+
+  release:
+    name: Build & publish release artifacts
+    needs: test
+    # Only ever cut a release from a tag that's actually on main - never
+    # from a test/POC branch, even if someone tags one by mistake.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify tag is on main
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "${{ github.sha }}" origin/main; then
+            echo "::error::Tag ${{ github.ref_name }} is not reachable from main - refusing to publish a release."
+            exit 1
+          fi
+
+      - name: Cache JUCE (FetchContent)
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-granulardisynth-deps-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build plugin formats
+        run: cmake --build build --target GranularDiSynthPlugin_Standalone GranularDiSynthPlugin_VST3 GranularDiSynthPlugin_AU -j 4
+
+      - name: Package artifacts
+        run: |
+          cd build/GranularDiSynthPlugin_artefacts/Release
+          ditto -c -k --sequesterRsrc VST3/Granular-DI-Synth.vst3 Granular-DI-Synth-macOS-VST3.zip
+          ditto -c -k --sequesterRsrc AU/Granular-DI-Synth.component Granular-DI-Synth-macOS-AU.zip
+          ditto -c -k --sequesterRsrc Standalone/Granular-DI-Synth.app Granular-DI-Synth-macOS-Standalone.zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/GranularDiSynthPlugin_artefacts/Release/Granular-DI-Synth-macOS-VST3.zip
+            build/GranularDiSynthPlugin_artefacts/Release/Granular-DI-Synth-macOS-AU.zip
+            build/GranularDiSynthPlugin_artefacts/Release/Granular-DI-Synth-macOS-Standalone.zip
