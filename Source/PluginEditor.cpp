@@ -6,6 +6,8 @@ namespace granulardisynth
 GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (GranularDiSynthAudioProcessor& p)
     : AudioProcessorEditor (&p), audioProcessor (p)
 {
+    setLookAndFeel (&lookAndFeel);
+    tooltipWindow.setLookAndFeel (&lookAndFeel);
     instrumentModeBox.addItemList ({ "Guitar", "Bass" }, 1);
     addAndMakeVisible (instrumentModeBox);
     instrumentModeLabel.setJustificationType (juce::Justification::centred);
@@ -69,6 +71,10 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
     sampleNameLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (sampleNameLabel);
 
+    // The value boxes are built before the sliders join the editor, so have them
+    // pick up its colours now.
+    sendLookAndFeelChange();
+
     setSize (700, 440);
     startTimerHz (4);
     timerCallback();
@@ -77,6 +83,8 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
 GranularDiSynthAudioProcessorEditor::~GranularDiSynthAudioProcessorEditor()
 {
     stopTimer();
+    tooltipWindow.setLookAndFeel (nullptr);
+    setLookAndFeel (nullptr);
 }
 
 void GranularDiSynthAudioProcessorEditor::setUpModeSwitch()
@@ -95,7 +103,6 @@ void GranularDiSynthAudioProcessorEditor::setUpModeSwitch()
         auto& button = modeButtons[(size_t) i];
         button.setButtonText (names[i]);
         button.setTooltip (tips[i]);
-        button.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff2f7f9f));
         button.setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0)
                                   | (i < 2 ? juce::Button::ConnectedOnRight : 0));
         button.onClick = [this, i] { modeAttachment->setValueAsCompleteGesture ((float) i); };
@@ -126,8 +133,8 @@ void GranularDiSynthAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (getLookAndFeel().findColour (juce::ResizableWindow::backgroundColourId));
 
-    g.setColour (juce::Colours::white);
-    g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
+    g.setColour (VintageLookAndFeel::cream);
+    g.setFont (juce::FontOptions ("Georgia", 22.0f, juce::Font::italic));
     g.drawFittedText ("Granular-DI-Synth", getLocalBounds().removeFromTop (36), juce::Justification::centred, 1);
 }
 
@@ -235,7 +242,7 @@ void GranularDiSynthAudioProcessorEditor::paintOverChildren (juce::Graphics& g)
 {
     if (fileDragOver)
     {
-        g.setColour (juce::Colours::white);
+        g.setColour (VintageLookAndFeel::amber);
         g.drawRect (getLocalBounds(), 3);
     }
 }

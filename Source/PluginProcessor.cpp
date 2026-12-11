@@ -48,27 +48,55 @@ juce::AudioProcessorValueTreeState::ParameterLayout GranularDiSynthAudioProcesso
     params.push_back (std::make_unique<juce::AudioParameterChoice> (
         "instrumentMode", "Instrument", juce::StringArray { "Guitar", "Bass" }, 0));
 
-    auto addFloat = [&params] (const char* id, const char* name, Range range, float value, const char* unit)
+    // How each value reads on the knob and in the host, and how typed text
+    // reads back.
+    using Show = std::function<juce::String (float, int)>;
+    using Read = std::function<float (const juce::String&)>;
+
+    const Show percent    = [] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + "%"; };
+    const Read asPercent  = [] (const juce::String& t) { return t.getFloatValue() / 100.0f; };
+    const Show perSecond  = [] (float v, int) { return juce::String (v, 1) + " /s"; };
+    const Show millis     = [] (float v, int) { return juce::String (juce::roundToInt (v)) + " ms"; };
+    const Show seconds    = [] (float v, int) { return juce::String (v, 1) + " s"; };
+    const Show cents      = [] (float v, int) { return juce::String (juce::roundToInt (v)) + " ct"; };
+    const Show decibels   = [] (float v, int) { return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB"; };
+    const Read asNumber   = [] (const juce::String& t) { return t.getFloatValue(); };
+    // The tone knob shows the cutoff it sets (CloudEngine: 400 Hz to 16 kHz).
+    const Show cutoff     = [] (float v, int)
     {
-        params.push_back (std::make_unique<juce::AudioParameterFloat> (
-            id, name, range, value, juce::AudioParameterFloatAttributes().withLabel (unit)));
+        const float hz = 400.0f * std::pow (40.0f, v);
+        return hz < 1000.0f ? juce::String (juce::roundToInt (hz)) + " Hz" : juce::String (hz / 1000.0f, 1) + " kHz";
+    };
+    const Read asCutoff   = [] (const juce::String& t)
+    {
+        const float number = t.getFloatValue();
+        const float hz = t.containsIgnoreCase ("k") ? number * 1000.0f : number;
+        return std::log (juce::jmax (400.0f, hz) / 400.0f) / std::log (40.0f);
     };
 
-    addFloat ("density", "Density", Range (2.0f, 40.0f, 0.1f), 20.0f, "grains/s");
-    addFloat ("grainSizeMs", "Grain Size", Range (50.0f, 800.0f, 1.0f), 300.0f, "ms");
-    addFloat ("position", "Position", Range (0.0f, 1.0f, 0.01f), 0.25f, "");
-    addFloat ("scatter", "Scatter", Range (0.0f, 1.0f, 0.01f), 0.35f, "");
-    addFloat ("pitchJitterCents", "Detune", Range (0.0f, 100.0f, 0.5f), 8.0f, "cents");
-    addFloat ("shimmer", "Shimmer", Range (0.0f, 1.0f, 0.01f), 0.2f, "");
-    addFloat ("sustain", "Sustain", Range (0.3f, 30.0f, 0.1f, 0.5f), 9.0f, "s");
+    auto addFloat = [&params] (const char* id, const char* name, Range range, float value, const Show& show, const Read& read)
+    {
+        params.push_back (std::make_unique<juce::AudioParameterFloat> (
+            id, name, range, value, juce::AudioParameterFloatAttributes()
+                                        .withStringFromValueFunction (show)
+                                        .withValueFromStringFunction (read)));
+    };
+
+    addFloat ("density", "Density", Range (2.0f, 40.0f, 0.1f), 20.0f, perSecond, asNumber);
+    addFloat ("grainSizeMs", "Grain Size", Range (50.0f, 800.0f, 1.0f), 300.0f, millis, asNumber);
+    addFloat ("position", "Position", Range (0.0f, 1.0f, 0.01f), 0.25f, percent, asPercent);
+    addFloat ("scatter", "Scatter", Range (0.0f, 1.0f, 0.01f), 0.35f, percent, asPercent);
+    addFloat ("pitchJitterCents", "Detune", Range (0.0f, 100.0f, 0.5f), 8.0f, cents, asNumber);
+    addFloat ("shimmer", "Shimmer", Range (0.0f, 1.0f, 0.01f), 0.2f, percent, asPercent);
+    addFloat ("sustain", "Sustain", Range (0.3f, 30.0f, 0.1f, 0.5f), 9.0f, seconds, asNumber);
     params.push_back (std::make_unique<juce::AudioParameterChoice> (
         "mode", "Mode", juce::StringArray { "Sample", "Mix", "Live" }, 2));
-    addFloat ("blend", "Blend", Range (0.0f, 1.0f, 0.01f), 0.5f, "");
-    addFloat ("sub", "Sub", Range (0.0f, 1.0f, 0.01f), 0.0f, "");
-    addFloat ("tone", "Tone", Range (0.0f, 1.0f, 0.01f), 0.7f, "");
-    addFloat ("space", "Space", Range (0.0f, 1.0f, 0.01f), 0.5f, "");
-    addFloat ("dryWet", "Dry/Wet", Range (0.0f, 1.0f, 0.01f), 0.5f, "");
-    addFloat ("outputGain", "Output Gain", Range (-24.0f, 12.0f, 0.1f), 0.0f, "dB");
+    addFloat ("blend", "Blend", Range (0.0f, 1.0f, 0.01f), 0.5f, percent, asPercent);
+    addFloat ("sub", "Sub", Range (0.0f, 1.0f, 0.01f), 0.0f, percent, asPercent);
+    addFloat ("tone", "Tone", Range (0.0f, 1.0f, 0.01f), 0.7f, cutoff, asCutoff);
+    addFloat ("space", "Space", Range (0.0f, 1.0f, 0.01f), 0.5f, percent, asPercent);
+    addFloat ("dryWet", "Dry/Wet", Range (0.0f, 1.0f, 0.01f), 0.5f, percent, asPercent);
+    addFloat ("outputGain", "Output Gain", Range (-24.0f, 12.0f, 0.1f), 0.0f, decibels, asNumber);
 
     params.push_back (std::make_unique<juce::AudioParameterBool> ("freeze", "Freeze", false));
     params.push_back (std::make_unique<juce::AudioParameterBool> ("followPitch", "Follow Pitch", true));

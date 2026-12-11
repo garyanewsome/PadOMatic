@@ -7,6 +7,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "PluginProcessor.h"
+#include "VintageLookAndFeel.h"
 
 namespace granulardisynth
 {
@@ -37,6 +38,9 @@ private:
     void loadSample (const juce::File& file);
 
     GranularDiSynthAudioProcessor& audioProcessor;
+
+    // Declared before the controls, so it outlives them.
+    VintageLookAndFeel lookAndFeel;
 
     juce::ComboBox instrumentModeBox;
     juce::Label instrumentModeLabel { {}, "Instrument" };
