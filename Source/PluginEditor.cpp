@@ -14,14 +14,22 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
     instrumentModeAttachment = std::make_unique<ComboBoxAttachment> (
         audioProcessor.apvts, "instrumentMode", instrumentModeBox);
 
-    // Top row shapes the grains, bottom row the cloud and the mix. Live blends
-    // from the loaded sample (0) to the guitar (1).
-    const std::pair<const char*, const char*> controls[] = {   // one per knob
-        { "density", "Density" },   { "grainSizeMs", "Grain Size" }, { "position", "Position" },
-        { "scatter", "Scatter" },   { "pitchJitterCents", "Detune" }, { "live", "Sample / Live" },
-        { "sustain", "Sustain" },   { "shimmer", "Shimmer" },        { "sub", "Sub" },
-        { "tone", "Tone" },         { "space", "Space" },
-        { "dryWet", "Dry/Wet" },    { "outputGain", "Output" }
+    // Top row shapes the grains, bottom row the cloud and the mix.
+    struct Control { const char* id; const char* name; const char* tip; };
+    const Control controls[] = {   // one per knob, in the order shown
+        { "density", "Density", "How many grains start each second. Low is sparse and grainy, high is a smooth wash." },
+        { "grainSizeMs", "Grain Size", "Length of each grain. Short sounds textured and choppy, long sounds like a pad." },
+        { "position", "Position", "Sample: where in the file the grains come from. Live: how far back into your playing they reach." },
+        { "scatter", "Scatter", "How widely the grains spread around Position. Up gives more movement." },
+        { "pitchJitterCents", "Detune", "Random tuning on each grain. A little is chorus-like, a lot is seasick." },
+        { "blend", "Blend", "Mix mode only. Left is the loaded sample, right is your live input." },
+        { "sustain", "Sustain", "How long the cloud takes to fade after you stop playing." },
+        { "shimmer", "Shimmer", "Adds grains an octave up, for sparkle." },
+        { "sub", "Sub", "Adds grains an octave down, for weight." },
+        { "tone", "Tone", "Brightness of the cloud. Left is dark and soft, right is open." },
+        { "space", "Space", "Reverb on the cloud." },
+        { "dryWet", "Dry/Wet", "Balance of your untouched signal and the cloud. Full right is cloud only." },
+        { "outputGain", "Output", "Overall volume." }
     };
 
     static_assert (std::size (controls) == std::tuple_size_v<decltype (knobs)>);
@@ -33,17 +41,27 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
         knob.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 18);
         addAndMakeVisible (knob.slider);
 
-        knob.label.setText (controls[i].second, juce::dontSendNotification);
+        knob.label.setText (controls[i].name, juce::dontSendNotification);
+        knob.label.setTooltip (controls[i].tip);
+        knob.slider.setTooltip (controls[i].tip);
         knob.label.setJustificationType (juce::Justification::centred);
         addAndMakeVisible (knob.label);
 
-        knob.attachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, controls[i].first, knob.slider);
+        knob.attachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, controls[i].id, knob.slider);
     }
 
     addAndMakeVisible (freezeButton);
     addAndMakeVisible (followPitchButton);
     freezeAttachment = std::make_unique<ButtonAttachment> (audioProcessor.apvts, "freeze", freezeButton);
     followPitchAttachment = std::make_unique<ButtonAttachment> (audioProcessor.apvts, "followPitch", followPitchButton);
+
+    instrumentModeBox.setTooltip ("What you're playing. Bass listens for lower notes, with a little more delay.");
+    instrumentModeLabel.setTooltip (instrumentModeBox.getTooltip());
+    freezeButton.setTooltip ("Holds the cloud where it is, so you can play over it.");
+    followPitchButton.setTooltip ("Tunes the sample to the note you play. Turn off if the pitch jumps around, such as on chords.");
+    loadSampleButton.setTooltip ("Choose the sound used in Sample and Mix modes. You can also drop a file on the window.");
+    sampleNameLabel.setTooltip ("The sample used in Sample and Mix modes.");
+    setUpModeSwitch();
 
     loadSampleButton.onClick = [this] { chooseSampleFile(); };
     addAndMakeVisible (loadSampleButton);
@@ -59,6 +77,49 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
 GranularDiSynthAudioProcessorEditor::~GranularDiSynthAudioProcessorEditor()
 {
     stopTimer();
+}
+
+void GranularDiSynthAudioProcessorEditor::setUpModeSwitch()
+{
+    const char* names[] = { "Sample", "Mix", "Live" };
+    const char* tips[] = { "The cloud is made from the loaded sample.",
+                           "The cloud is made from both; set the balance with Blend.",
+                           "The cloud is made from what you play." };
+
+    auto* parameter = audioProcessor.apvts.getParameter ("mode");
+    modeAttachment = std::make_unique<juce::ParameterAttachment> (
+        *parameter, [this] (float value) { showMode (juce::roundToInt (value)); });
+
+    for (int i = 0; i < (int) modeButtons.size(); ++i)
+    {
+        auto& button = modeButtons[(size_t) i];
+        button.setButtonText (names[i]);
+        button.setTooltip (tips[i]);
+        button.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff2f7f9f));
+        button.setConnectedEdges ((i > 0 ? juce::Button::ConnectedOnLeft : 0)
+                                  | (i < 2 ? juce::Button::ConnectedOnRight : 0));
+        button.onClick = [this, i] { modeAttachment->setValueAsCompleteGesture ((float) i); };
+        addAndMakeVisible (button);
+    }
+
+    modeAttachment->sendInitialUpdate();
+}
+
+// Lights the chosen button, and greys out what does nothing in that mode.
+void GranularDiSynthAudioProcessorEditor::showMode (int mode)
+{
+    for (int i = 0; i < (int) modeButtons.size(); ++i)
+        modeButtons[(size_t) i].setToggleState (i == mode, juce::dontSendNotification);
+
+    for (auto& knob : knobs)
+        if (knob.label.getText() == "Blend")
+        {
+            knob.slider.setEnabled (mode == 1);
+            knob.slider.setAlpha (mode == 1 ? 1.0f : 0.35f);
+            knob.label.setEnabled (mode == 1);
+        }
+
+    followPitchButton.setEnabled (mode != 2);
 }
 
 void GranularDiSynthAudioProcessorEditor::paint (juce::Graphics& g)
@@ -83,6 +144,10 @@ void GranularDiSynthAudioProcessorEditor::resized()
     sampleNameLabel.setBounds (topRow);
 
     auto toggles = area.removeFromTop (32);
+    auto modes = toggles.removeFromRight (240).reduced (0, 3);
+    for (auto& button : modeButtons)
+        button.setBounds (modes.removeFromLeft (80));
+
     freezeButton.setBounds (toggles.removeFromLeft (100));
     followPitchButton.setBounds (toggles.removeFromLeft (140));
     area.removeFromTop (8);

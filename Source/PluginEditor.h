@@ -52,11 +52,19 @@ private:
         std::unique_ptr<SliderAttachment> attachment;
     };
 
+    void setUpModeSwitch();
+    void showMode (int mode);
+
     static constexpr int knobsPerRow = 7;
     std::array<Knob, 2 * knobsPerRow - 1> knobs;
 
     juce::ToggleButton freezeButton { "Freeze" }, followPitchButton { "Follow Pitch" };
     std::unique_ptr<ButtonAttachment> freezeAttachment, followPitchAttachment;
+
+    std::array<juce::TextButton, 3> modeButtons;
+    std::unique_ptr<juce::ParameterAttachment> modeAttachment;
+
+    juce::TooltipWindow tooltipWindow { this, 400 };
 
     juce::TextButton loadSampleButton { "Load Sample..." };
     juce::Label sampleNameLabel;

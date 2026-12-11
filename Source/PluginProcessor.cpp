@@ -30,7 +30,8 @@ GranularDiSynthAudioProcessor::GranularDiSynthAudioProcessor()
     spaceParam = apvts.getRawParameterValue ("space");
     toneParam = apvts.getRawParameterValue ("tone");
     subParam = apvts.getRawParameterValue ("sub");
-    liveParam = apvts.getRawParameterValue ("live");
+    modeParam = apvts.getRawParameterValue ("mode");
+    blendParam = apvts.getRawParameterValue ("blend");
     freezeParam = apvts.getRawParameterValue ("freeze");
     followPitchParam = apvts.getRawParameterValue ("followPitch");
     dryWetParam = apvts.getRawParameterValue ("dryWet");
@@ -60,7 +61,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout GranularDiSynthAudioProcesso
     addFloat ("pitchJitterCents", "Detune", Range (0.0f, 100.0f, 0.5f), 8.0f, "cents");
     addFloat ("shimmer", "Shimmer", Range (0.0f, 1.0f, 0.01f), 0.2f, "");
     addFloat ("sustain", "Sustain", Range (0.3f, 30.0f, 0.1f, 0.5f), 9.0f, "s");
-    addFloat ("live", "Live", Range (0.0f, 1.0f, 0.01f), 1.0f, "");
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (
+        "mode", "Mode", juce::StringArray { "Sample", "Mix", "Live" }, 2));
+    addFloat ("blend", "Blend", Range (0.0f, 1.0f, 0.01f), 0.5f, "");
     addFloat ("sub", "Sub", Range (0.0f, 1.0f, 0.01f), 0.0f, "");
     addFloat ("tone", "Tone", Range (0.0f, 1.0f, 0.01f), 0.7f, "");
     addFloat ("space", "Space", Range (0.0f, 1.0f, 0.01f), 0.5f, "");
@@ -128,7 +131,9 @@ CloudParams GranularDiSynthAudioProcessor::currentCloudParams() const
     p.space = spaceParam->load();
     p.tone = toneParam->load();
     p.grain.sub = subParam->load();
-    p.grain.live = liveParam->load();
+    // Blend only counts in Mix mode.
+    const int mode = (int) std::lround (modeParam->load());
+    p.grain.live = mode == 0 ? 0.0f : mode == 2 ? 1.0f : blendParam->load();
     p.freeze = freezeParam->load() > 0.5f;
     p.followPitch = followPitchParam->load() > 0.5f;
     return p;

@@ -25,8 +25,8 @@ swells a continuous cloud of long, overlapping grains that carries on after
 the note, with shimmer, freeze and built-in reverb. The playing sets the
 cloud's size and key; the loaded sample is its sound.
 
-The Live knob blends the grain source from the loaded sample (0) to a
-recording of the guitar (1). The recording is level-evened and only advances
+A Sample / Mix / Live switch picks the grain source (Blend sets the balance in Mix): the loaded sample or a
+recording of the guitar. The recording is level-evened and only advances
 while there is playing, so the cloud sustains from the last thing played.
 
 The signal flow and onset-triggered design below is the original v0 and no

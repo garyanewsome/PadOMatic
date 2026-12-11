@@ -55,6 +55,55 @@ public:
             expectEquals (processor.getLoadedSampleName(), juce::String ("Default Pad"));
         }
 
+        beginTest ("Blend only counts in Mix mode");
+        {
+            // The sample is 330 Hz and the input 196 Hz.
+            auto share = [&] (int mode, float blend)
+            {
+                GranularDiSynthAudioProcessor processor;
+                processor.setPlayConfigDetails (1, 2, 44100.0, 512);
+                auto set = [&] (const char* id, float value)
+                {
+                    auto* parameter = processor.apvts.getParameter (id);
+                    parameter->setValueNotifyingHost (parameter->convertTo0to1 (value));
+                };
+                set ("mode", (float) mode);
+                set ("blend", blend);
+                set ("followPitch", 0.0f);
+                set ("shimmer", 0.0f);
+                set ("pitchJitterCents", 0.0f);
+                set ("space", 0.0f);
+                set ("dryWet", 1.0f);
+                processor.prepareToPlay (44100.0, 512);
+                expect (processor.loadSampleFile (file));
+
+                double energy[2][2] = {};
+                juce::MidiBuffer midi;
+                for (int start = 0; start < 88200; start += 512)
+                {
+                    juce::AudioBuffer<float> buffer (2, 512);
+                    for (int i = 0; i < 512; ++i)
+                        buffer.setSample (0, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * (start + i) / 44100.0));
+                    processor.processBlock (buffer, midi);
+
+                    for (int i = 0; i < 512; ++i)
+                        for (int n = 0; n < 2; ++n)
+                        {
+                            const double phase = juce::MathConstants<double>::twoPi * (n == 0 ? 330.0 : 196.0) * (start + i) / 44100.0;
+                            energy[n][0] += buffer.getSample (0, i) * std::sin (phase);
+                            energy[n][1] += buffer.getSample (0, i) * std::cos (phase);
+                        }
+                }
+                const double sample = std::hypot (energy[0][0], energy[0][1]);
+                return sample / (sample + std::hypot (energy[1][0], energy[1][1]));
+            };
+
+            expectGreaterThan (share (0, 1.0f), 0.9);   // Sample
+            expectLessThan (share (2, 0.0f), 0.1);      // Live
+            const double mixed = share (1, 0.5f);
+            expect (mixed > 0.1 && mixed < 0.95);
+        }
+
         beginTest ("A missing sample is reported and its path is kept");
         {
             expect (file.deleteFile());
