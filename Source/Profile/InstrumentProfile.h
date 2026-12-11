@@ -1,6 +1,6 @@
 #pragma once
 
-namespace granulardisynth
+namespace padomatic
 {
 
 // Bundles the onset/pitch-tracking parameters that differ between guitar
@@ -36,4 +36,4 @@ struct InstrumentProfile
     }
 };
 
-} // namespace granulardisynth
+} // namespace padomatic

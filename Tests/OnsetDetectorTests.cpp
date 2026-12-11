@@ -3,7 +3,7 @@
 #include "Onset/OnsetDetector.h"
 #include "Profile/InstrumentProfile.h"
 
-using namespace granulardisynth;
+using namespace padomatic;
 
 namespace
 {
@@ -11,7 +11,7 @@ namespace
 class OnsetDetectorTests : public juce::UnitTest
 {
 public:
-    OnsetDetectorTests() : juce::UnitTest ("OnsetDetector", "GranularDiSynth") {}
+    OnsetDetectorTests() : juce::UnitTest ("OnsetDetector", "PadOMatic") {}
 
     void runTest() override
     {

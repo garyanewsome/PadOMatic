@@ -6,7 +6,7 @@
 #include "Pitch/PitchTracker.h"
 #include "Profile/InstrumentProfile.h"
 
-using namespace granulardisynth;
+using namespace padomatic;
 
 namespace
 {
@@ -22,7 +22,7 @@ std::vector<float> makeSine (double freqHz, double sampleRate, int numSamples)
 class PitchTrackerTests : public juce::UnitTest
 {
 public:
-    PitchTrackerTests() : juce::UnitTest ("PitchTracker", "GranularDiSynth") {}
+    PitchTrackerTests() : juce::UnitTest ("PitchTracker", "PadOMatic") {}
 
     void runTest() override
     {

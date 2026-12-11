@@ -1,4 +1,4 @@
-# Granular-DI-Synth — Spec
+# Pad-O-Matic — Spec
 
 A JUCE audio-effect plugin that takes a direct instrument signal (guitar or
 bass DI — no amp, no distortion, just the raw pickup output) and uses it to
@@ -17,6 +17,20 @@ between them. Granular synthesis stays continuous: a bend can continuously
 slide the grain read-position or pitch ratio, vibrato can modulate grain
 pitch smoothly, pick-attack intensity can drive grain density in real time.
 The playing stays expressive instead of getting boxed into note events.
+
+## Direction (2026-12-11)
+
+The goal is atmospheric: play a guitar into it and get a lush wash. The input
+swells a continuous cloud of long, overlapping grains that carries on after
+the note, with shimmer, freeze and built-in reverb. The playing sets the
+cloud's size and key; the loaded sample is its sound.
+
+A Sample / Mix / Live switch picks the grain source (Blend sets the balance in Mix): the loaded sample or a
+recording of the guitar. The recording is level-evened and only advances
+while there is playing, so the cloud sustains from the last thing played.
+
+The signal flow and onset-triggered design below is the original v0 and no
+longer matches `Source/Cloud/CloudEngine.h`.
 
 ## Signal flow
 
@@ -73,14 +87,14 @@ audio-processor/GUI dependencies, so the DSP is unit-testable in isolation;
 a thin `Plugin` target wraps it as a real VST3/AU/Standalone.
 
 ```
-GranularDiSynthCore (static lib)
+PadOMaticCore (static lib)
   Onset/OnsetDetector       — envelope-based transient detection
   Pitch/PitchTracker        — YIN pitch estimation
   Grain/GrainVoice          — single grain: position, length, pitch ratio, pan, envelope
   Grain/GrainEngine         — voice pool, scheduling, rendering
   Profile/InstrumentProfile — Guitar / Bass parameter presets
 
-GranularDiSynthPlugin (JUCE plugin: VST3, AU, Standalone)
+PadOMaticPlugin (JUCE plugin: VST3, AU, Standalone)
   PluginProcessor — owns Core objects + APVTS, does the mixing or generative rendering
   PluginEditor    — minimal controls; no custom UI investment yet (see below)
 ```
