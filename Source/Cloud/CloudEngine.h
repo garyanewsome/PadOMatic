@@ -94,7 +94,7 @@ private:
     {
         const float envAttack  = coefficient (0.005);
         const float envRelease = coefficient (0.1);
-        const float swell      = coefficient (0.2);
+        const float swell      = coefficient (0.06);
         const float fade = (float) std::exp (-6.9 / (std::max (0.1f, params.sustainSeconds) * sampleRate));
 
         bool audible = level > 0.0f;

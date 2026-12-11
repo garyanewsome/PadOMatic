@@ -113,6 +113,13 @@ public:
             expectGreaterThan (strength (left, 330.0), 10.0f * strength (left, 220.0));
         }
 
+        beginTest ("A new note reaches the live cloud quickly");
+        {
+            const double delay = newNoteDelaySeconds (params);
+            logMessage ("New note heard after " + juce::String (delay * 1000.0, 0) + " ms");
+            expectLessThan (delay, 0.3);
+        }
+
         beginTest ("Live grains need nothing but the input");
         {
             auto live = params;
@@ -124,6 +131,43 @@ public:
         }
 
         expect (allFinite);
+    }
+
+    // Plays a note, waits for the cloud to die, then times how long a second,
+    // different note takes to be heard in the cloud.
+    double newNoteDelaySeconds (CloudParams live)
+    {
+        live.grain.live = 1.0f;
+        live.grain.shimmer = 0.0f;
+        live.grain.pitchJitterCents = 0.0f;
+        live.sustainSeconds = 1.0f;
+
+        CloudEngine cloud;
+        prepare (cloud);
+        run (cloud, live, 1.5, 330.0, 0.3f);
+        run (cloud, live, 4.0, 0.0, 0.0f);
+
+        constexpr int block = 512;
+        constexpr int windowLength = 1024;
+        std::vector<float> in (block), left (block), right (block), heard;
+
+        for (int done = 0; done < (int) (2.0 * sampleRate); done += block)
+        {
+            for (int i = 0; i < block; ++i)
+                in[(size_t) i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 880.0 * (done + i) / sampleRate);
+
+            cloud.process (in.data(), left.data(), right.data(), block, live, rng);
+            heard.insert (heard.end(), left.begin(), left.end());
+        }
+
+        for (size_t start = 0; start + windowLength <= heard.size(); start += block)
+        {
+            const std::vector<float> slice (heard.begin() + (long) start, heard.begin() + (long) start + windowLength);
+
+            if (strength (slice, 880.0) > 0.02f)
+                return (double) (start + windowLength) / sampleRate;
+        }
+        return 2.0;
     }
 
     // How much of one frequency a signal holds.

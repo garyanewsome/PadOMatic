@@ -43,6 +43,8 @@ public:
         live.assign ((size_t) (liveSeconds * sampleRate), 0.0f);
         liveHead = 0;
         liveFilled = 0;
+        liveWritten = 0;
+        liveWrittenAtLastProcess = 0;
     }
 
     // Records one input sample. The recording only moves when this is called,
@@ -55,6 +57,7 @@ public:
         live[(size_t) liveHead] = sample;
         liveHead = (liveHead + 1) % (int) live.size();
         liveFilled = std::min (liveFilled + 1, (int) live.size());
+        ++liveWritten;
     }
 
     // rootFrequencyHz is the fundamental of the loaded sample itself.
@@ -79,6 +82,9 @@ public:
     // at playbackRatio; grains already sounding finish either way.
     void process (float* outL, float* outR, int numSamples, double playbackRatio, bool spawning, juce::Random& rng)
     {
+        recording = liveWritten != liveWrittenAtLastProcess;
+        liveWrittenAtLastProcess = liveWritten;
+
         if (spawning)
         {
             while (samplesUntilNextGrain < numSamples)
@@ -122,15 +128,31 @@ private:
 
         if (fromLive)
         {
-            // A grain must fit entirely in what has already been recorded, or
-            // it would run into the oldest audio. Early on it is shortened.
+            // Early on there is little recorded, so the grain is shortened.
             length = std::min (length, (int) (liveFilled / ratio));
             if (length < (int) (0.04 * sampleRate))
                 return;
 
             const double span = length * ratio;
-            const double further = (params.position * 2.0 + params.scatter * rng.nextDouble()) * sampleRate;
-            start = liveHead - span - std::min (further, std::max (0.0, liveFilled - span));
+            double back = 0.0;
+
+            if (recording)
+            {
+                // While playing, stay as close behind the input as possible. A
+                // grain playing faster than the input needs a head start.
+                const double headStart = std::max (0.0, ratio - 1.0) * length;
+                const double reach = params.position * params.position + params.scatter * 0.2 * rng.nextDouble();
+                back = headStart + (0.03 + reach) * sampleRate;
+            }
+            else
+            {
+                // After the playing stops there is nothing to keep up with, so
+                // grains spread further back for a fuller tail.
+                const double further = (params.position * 2.0 + params.scatter * rng.nextDouble()) * sampleRate;
+                back = span + std::min (further, std::max (0.0, liveFilled - span));
+            }
+
+            start = (double) liveWritten - std::min (back, (double) liveFilled);
         }
         else
         {
@@ -175,7 +197,7 @@ private:
                     break;
 
                 const double readPos = voice.startPosition + voice.ageSamples * voice.playbackRatio;
-                const float sample = voice.fromLive ? readInterpolated (live.data(), (int) live.size(), readPos)
+                const float sample = voice.fromLive ? readLive (readPos)
                                                     : readInterpolated (sourceData, sourceLength, readPos);
                 const float env = voice.envelopeGain() * voice.gain;
 
@@ -189,6 +211,17 @@ private:
                 voice.active = false;
         }
 
+    }
+
+    // position counts samples since recording began. A grain that catches up
+    // with the newest one turns back, rather than running into the oldest audio.
+    float readLive (double position) const
+    {
+        const double newest = (double) liveWritten - 1.0;
+        if (position > newest)
+            position = 2.0 * newest - position;
+
+        return readInterpolated (live.data(), (int) live.size(), position);
     }
 
     GrainVoice* findFreeVoice()
@@ -230,6 +263,9 @@ private:
     std::vector<float> live;
     int liveHead = 0;
     int liveFilled = 0;
+    juce::int64 liveWritten = 0;
+    juce::int64 liveWrittenAtLastProcess = 0;
+    bool recording = false;
     double sourceRootFrequencyHz = 220.0;
     std::shared_ptr<const juce::AudioBuffer<float>> source;
 
