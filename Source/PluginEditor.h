@@ -52,8 +52,8 @@ private:
         std::unique_ptr<SliderAttachment> attachment;
     };
 
-    static constexpr int knobsPerRow = 5;
-    std::array<Knob, 2 * knobsPerRow> knobs;
+    static constexpr int knobsPerRow = 7;
+    std::array<Knob, 2 * knobsPerRow - 1> knobs;
 
     juce::ToggleButton freezeButton { "Freeze" }, followPitchButton { "Follow Pitch" };
     std::unique_ptr<ButtonAttachment> freezeAttachment, followPitchAttachment;

@@ -96,7 +96,47 @@ public:
             expectWithinAbsoluteError (cloud.getHeldPitchHz(), 329.63, 3.0);
         }
 
+        beginTest ("Live grains are made of what was played, and carry on after it");
+        {
+            auto live = params;
+            live.grain.live = 1.0f;
+            live.grain.shimmer = 0.0f;
+            live.grain.pitchJitterCents = 0.0f;
+
+            CloudEngine cloud;
+            prepare (cloud);   // the loaded sample is 220 Hz
+            run (cloud, live, 1.5, 330.0, 0.3f);
+
+            std::vector<float> in (44100, 0.0f), left (44100), right (44100);
+            cloud.process (in.data(), left.data(), right.data(), 44100, live, rng);
+
+            expectGreaterThan (strength (left, 330.0), 10.0f * strength (left, 220.0));
+        }
+
+        beginTest ("Live grains need nothing but the input");
+        {
+            auto live = params;
+            live.grain.live = 1.0f;
+
+            CloudEngine cloud;
+            cloud.prepare (sampleRate, InstrumentProfile::guitar(), 512);
+            expectGreaterThan (run (cloud, live, 1.5, 330.0, 0.3f), 0.05f);
+        }
+
         expect (allFinite);
+    }
+
+    // How much of one frequency a signal holds.
+    static float strength (const std::vector<float>& signal, double hz)
+    {
+        double sine = 0.0, cosine = 0.0;
+        for (size_t i = 0; i < signal.size(); ++i)
+        {
+            const double phase = juce::MathConstants<double>::twoPi * hz * (double) i / sampleRate;
+            sine += signal[i] * std::sin (phase);
+            cosine += signal[i] * std::cos (phase);
+        }
+        return (float) (std::sqrt (sine * sine + cosine * cosine) / (double) signal.size());
     }
 
     juce::Random rng { 42 };

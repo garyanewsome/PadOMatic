@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <vector>
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -20,11 +21,13 @@ struct GrainParams
     float scatter = 0.35f;           // 0..1, spread around position
     float pitchJitterCents = 8.0f;
     float shimmer = 0.2f;            // 0..1, share of grains an octave up
+    float sub = 0.0f;                // 0..1, share of grains an octave down
+    float live = 0.0f;               // 0..1, share of grains taken from the input
 };
 
-// Owns a fixed pool of grain voices and the source sample they read from, and
-// keeps a stream of overlapping grains going for as long as it is asked to.
-// No allocation while processing.
+// Owns a fixed pool of grain voices and what they read from: the loaded sample
+// and a recording of the most recent input. Keeps a stream of overlapping
+// grains going for as long as it is asked to. No allocation while processing.
 class GrainEngine
 {
 public:
@@ -36,6 +39,22 @@ public:
         samplesUntilNextGrain = 0.0;
         for (auto& v : voices)
             v.active = false;
+
+        live.assign ((size_t) (liveSeconds * sampleRate), 0.0f);
+        liveHead = 0;
+        liveFilled = 0;
+    }
+
+    // Records one input sample. The recording only moves when this is called,
+    // so leaving silence out keeps the last thing played available.
+    void capture (float sample)
+    {
+        if (live.empty())
+            return;
+
+        live[(size_t) liveHead] = sample;
+        liveHead = (liveHead + 1) % (int) live.size();
+        liveFilled = std::min (liveFilled + 1, (int) live.size());
     }
 
     // rootFrequencyHz is the fundamental of the loaded sample itself.
@@ -60,9 +79,6 @@ public:
     // at playbackRatio; grains already sounding finish either way.
     void process (float* outL, float* outR, int numSamples, double playbackRatio, bool spawning, juce::Random& rng)
     {
-        if (! hasSource())
-            return;
-
         if (spawning)
         {
             while (samplesUntilNextGrain < numSamples)
@@ -89,17 +105,46 @@ private:
         if (voice == nullptr)
             return;
 
+        const bool fromLive = rng.nextFloat() < params.live;
+        if (! fromLive && ! hasSource())
+            return;
+
         const double grainSeconds = params.grainSizeMs * 0.001;
         const double jitter = centsToRatio ((rng.nextFloat() * 2.0f - 1.0f) * params.pitchJitterCents);
-        const bool octaveUp = rng.nextFloat() < params.shimmer * 0.5f;
-        const double where = params.position + (rng.nextDouble() - 0.5) * params.scatter;
+        const float octave = rng.nextFloat();
+        const bool octaveUp = octave < params.shimmer * 0.5f;
+        const bool octaveDown = ! octaveUp && octave < (params.shimmer + params.sub) * 0.5f;
+
+        // The input is already at the pitch being played.
+        const double ratio = (fromLive ? 1.0 : playbackRatio) * jitter * (octaveUp ? 2.0 : octaveDown ? 0.5 : 1.0);
+        int length = std::max (16, (int) (grainSeconds * sampleRate));
+        double start = 0.0;
+
+        if (fromLive)
+        {
+            // A grain must fit entirely in what has already been recorded, or
+            // it would run into the oldest audio. Early on it is shortened.
+            length = std::min (length, (int) (liveFilled / ratio));
+            if (length < (int) (0.04 * sampleRate))
+                return;
+
+            const double span = length * ratio;
+            const double further = (params.position * 2.0 + params.scatter * rng.nextDouble()) * sampleRate;
+            start = liveHead - span - std::min (further, std::max (0.0, liveFilled - span));
+        }
+        else
+        {
+            const double where = params.position + (rng.nextDouble() - 0.5) * params.scatter;
+            start = where * (double) source->getNumSamples();
+        }
 
         voice->active = true;
+        voice->fromLive = fromLive;
         voice->delaySamples = offset;
         voice->ageSamples = 0;
-        voice->lengthSamples = std::max (16, (int) (grainSeconds * sampleRate));
-        voice->startPosition = where * (double) source->getNumSamples();
-        voice->playbackRatio = playbackRatio * jitter * (octaveUp ? 2.0 : 1.0);
+        voice->lengthSamples = length;
+        voice->startPosition = start;
+        voice->playbackRatio = ratio;
         voice->pan = 0.5f + (rng.nextFloat() - 0.5f) * 0.9f;
         // Level stays about the same however many grains overlap.
         voice->gain = (float) (2.2 / std::sqrt (std::max (1.0, params.density * grainSeconds)))
@@ -110,11 +155,8 @@ private:
     // caller is responsible for clearing/mixing with the dry signal).
     void render (float* outL, float* outR, int numSamples)
     {
-        if (! hasSource())
-            return;
-
-        const int sourceLength = source->getNumSamples();
-        const float* sourceData = source->getReadPointer (0);
+        const int sourceLength = hasSource() ? source->getNumSamples() : 0;
+        const float* sourceData = hasSource() ? source->getReadPointer (0) : nullptr;
 
         for (auto& voice : voices)
         {
@@ -133,7 +175,8 @@ private:
                     break;
 
                 const double readPos = voice.startPosition + voice.ageSamples * voice.playbackRatio;
-                const float sample = readInterpolated (sourceData, sourceLength, readPos);
+                const float sample = voice.fromLive ? readInterpolated (live.data(), (int) live.size(), readPos)
+                                                    : readInterpolated (sourceData, sourceLength, readPos);
                 const float env = voice.envelopeGain() * voice.gain;
 
                 outL[i] += sample * env * (1.0f - voice.pan);
@@ -182,6 +225,11 @@ private:
 
     double sampleRate = 44100.0;
     double samplesUntilNextGrain = 0.0;
+
+    static constexpr double liveSeconds = 8.0;
+    std::vector<float> live;
+    int liveHead = 0;
+    int liveFilled = 0;
     double sourceRootFrequencyHz = 220.0;
     std::shared_ptr<const juce::AudioBuffer<float>> source;
 

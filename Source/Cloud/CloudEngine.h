@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -18,13 +19,14 @@ struct CloudParams
     GrainParams grain;
     float sustainSeconds = 9.0f;   // how long the cloud takes to die away
     float space = 0.5f;            // 0..1, reverb amount
+    float tone = 0.7f;             // 0..1, dark to bright
     bool freeze = false;           // hold the cloud where it is
     bool followPitch = true;       // transpose to the note being played
 };
 
 // The playing swells a cloud of grains that carries on after the note and
-// fades slowly. The input sets how big the cloud is and what key it sits in;
-// its sound comes from the loaded sample.
+// fades slowly. The input sets how big the cloud is; the grains come from the
+// loaded sample (transposed to the played note), the input itself, or a mix.
 class CloudEngine
 {
 public:
@@ -39,6 +41,7 @@ public:
 
         reverb.setSampleRate (sampleRate);
         reverb.reset();
+        toneState = {};
 
         inputEnvelope = 0.0f;
         level = 0.0f;
@@ -83,6 +86,8 @@ public:
 private:
     static constexpr float gate = 0.006f;       // about -44 dBFS
     static constexpr float fullLevel = 0.2f;    // input level that gives the biggest cloud
+    static constexpr float captureLevel = 0.3f;
+    static constexpr float maxCaptureGain = 10.0f;
 
     void processChunk (const float* input, float* wetLeft, float* wetRight, int numSamples,
                        const CloudParams& params, juce::Random& rng)
@@ -114,6 +119,12 @@ private:
             audible = audible || level > 0.0f;
             wetLeft[i] = level;
 
+            // Recorded at an even level, so the fading end of a note is as
+            // strong as its attack; the cloud's own level carries the dynamics.
+            // Quieter input is left out, so noise isn't turned up with it.
+            if (! params.freeze && inputEnvelope > 2.0f * gate)
+                grains.capture (input[i] * std::min (maxCaptureGain, captureLevel / inputEnvelope));
+
             trackPitch (input[i], params.freeze);
         }
 
@@ -123,6 +134,11 @@ private:
         grains.setParameters (params.grain);
         grains.process (busLeft.data(), busRight.data(), numSamples,
                         params.followPitch ? ratio : 1.0, audible, rng);
+
+        const float cutoff = 400.0f * std::pow (40.0f, params.tone);   // 400 Hz to 16 kHz
+        const float smoothing = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * cutoff / (float) sampleRate);
+        lowpass (busLeft.data(), toneState[0], smoothing, numSamples);
+        lowpass (busRight.data(), toneState[1], smoothing, numSamples);
 
         for (int i = 0; i < numSamples; ++i)
         {
@@ -140,6 +156,17 @@ private:
         room.dryLevel = 0.5f * (1.0f - 0.5f * params.space);
         reverb.setParameters (room);
         reverb.processStereo (wetLeft, wetRight, numSamples);
+    }
+
+    // Two one-pole stages in series.
+    static void lowpass (float* data, std::array<float, 2>& state, float smoothing, int numSamples)
+    {
+        for (int i = 0; i < numSamples; ++i)
+        {
+            state[0] += smoothing * (data[i] - state[0]);
+            state[1] += smoothing * (state[0] - state[1]);
+            data[i] = state[1];
+        }
     }
 
     void trackPitch (float sample, bool frozen)
@@ -189,6 +216,7 @@ private:
     GrainEngine grains;
     PitchTracker pitchTracker;
     juce::Reverb reverb;
+    std::array<std::array<float, 2>, 2> toneState {};
 
     std::vector<float> history, window, busLeft, busRight;
     int historyPos = 0;

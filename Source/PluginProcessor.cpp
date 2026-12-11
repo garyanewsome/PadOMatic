@@ -28,6 +28,9 @@ GranularDiSynthAudioProcessor::GranularDiSynthAudioProcessor()
     shimmerParam = apvts.getRawParameterValue ("shimmer");
     sustainParam = apvts.getRawParameterValue ("sustain");
     spaceParam = apvts.getRawParameterValue ("space");
+    toneParam = apvts.getRawParameterValue ("tone");
+    subParam = apvts.getRawParameterValue ("sub");
+    liveParam = apvts.getRawParameterValue ("live");
     freezeParam = apvts.getRawParameterValue ("freeze");
     followPitchParam = apvts.getRawParameterValue ("followPitch");
     dryWetParam = apvts.getRawParameterValue ("dryWet");
@@ -57,6 +60,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout GranularDiSynthAudioProcesso
     addFloat ("pitchJitterCents", "Detune", Range (0.0f, 100.0f, 0.5f), 8.0f, "cents");
     addFloat ("shimmer", "Shimmer", Range (0.0f, 1.0f, 0.01f), 0.2f, "");
     addFloat ("sustain", "Sustain", Range (0.3f, 30.0f, 0.1f, 0.5f), 9.0f, "s");
+    addFloat ("live", "Live", Range (0.0f, 1.0f, 0.01f), 1.0f, "");
+    addFloat ("sub", "Sub", Range (0.0f, 1.0f, 0.01f), 0.0f, "");
+    addFloat ("tone", "Tone", Range (0.0f, 1.0f, 0.01f), 0.7f, "");
     addFloat ("space", "Space", Range (0.0f, 1.0f, 0.01f), 0.5f, "");
     addFloat ("dryWet", "Dry/Wet", Range (0.0f, 1.0f, 0.01f), 0.5f, "");
     addFloat ("outputGain", "Output Gain", Range (-24.0f, 12.0f, 0.1f), 0.0f, "dB");
@@ -120,6 +126,9 @@ CloudParams GranularDiSynthAudioProcessor::currentCloudParams() const
     p.grain.shimmer = shimmerParam->load();
     p.sustainSeconds = sustainParam->load();
     p.space = spaceParam->load();
+    p.tone = toneParam->load();
+    p.grain.sub = subParam->load();
+    p.grain.live = liveParam->load();
     p.freeze = freezeParam->load() > 0.5f;
     p.followPitch = followPitchParam->load() > 0.5f;
     return p;

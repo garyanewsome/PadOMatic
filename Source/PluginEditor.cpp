@@ -14,13 +14,17 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
     instrumentModeAttachment = std::make_unique<ComboBoxAttachment> (
         audioProcessor.apvts, "instrumentMode", instrumentModeBox);
 
-    // Top row shapes the grains, bottom row the cloud and the mix.
-    const std::pair<const char*, const char*> controls[] = {
+    // Top row shapes the grains, bottom row the cloud and the mix. Live blends
+    // from the loaded sample (0) to the guitar (1).
+    const std::pair<const char*, const char*> controls[] = {   // one per knob
         { "density", "Density" },   { "grainSizeMs", "Grain Size" }, { "position", "Position" },
-        { "scatter", "Scatter" },   { "pitchJitterCents", "Detune" },
-        { "sustain", "Sustain" },   { "shimmer", "Shimmer" },        { "space", "Space" },
+        { "scatter", "Scatter" },   { "pitchJitterCents", "Detune" }, { "live", "Sample / Live" },
+        { "sustain", "Sustain" },   { "shimmer", "Shimmer" },        { "sub", "Sub" },
+        { "tone", "Tone" },         { "space", "Space" },
         { "dryWet", "Dry/Wet" },    { "outputGain", "Output" }
     };
+
+    static_assert (std::size (controls) == std::tuple_size_v<decltype (knobs)>);
 
     for (size_t i = 0; i < knobs.size(); ++i)
     {
@@ -47,7 +51,7 @@ GranularDiSynthAudioProcessorEditor::GranularDiSynthAudioProcessorEditor (Granul
     sampleNameLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (sampleNameLabel);
 
-    setSize (600, 440);
+    setSize (700, 440);
     startTimerHz (4);
     timerCallback();
 }
@@ -92,7 +96,11 @@ void GranularDiSynthAudioProcessorEditor::resized()
 
         for (int column = 0; column < knobsPerRow; ++column)
         {
-            auto& knob = knobs[(size_t) (row * knobsPerRow + column)];
+            const auto index = (size_t) (row * knobsPerRow + column);
+            if (index >= knobs.size())
+                break;
+
+            auto& knob = knobs[index];
             knob.label.setBounds (labels.removeFromLeft (width));
             knob.slider.setBounds (strip.removeFromLeft (width).reduced (8));
         }

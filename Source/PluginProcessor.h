@@ -116,6 +116,9 @@ private:
     std::atomic<float>* shimmerParam = nullptr;
     std::atomic<float>* sustainParam = nullptr;
     std::atomic<float>* spaceParam = nullptr;
+    std::atomic<float>* toneParam = nullptr;
+    std::atomic<float>* subParam = nullptr;
+    std::atomic<float>* liveParam = nullptr;
     std::atomic<float>* freezeParam = nullptr;
     std::atomic<float>* followPitchParam = nullptr;
     std::atomic<float>* dryWetParam = nullptr;

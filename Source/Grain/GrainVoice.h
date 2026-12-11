@@ -10,6 +10,7 @@ namespace granulardisynth
 struct GrainVoice
 {
     bool active = false;
+    bool fromLive = false;  // reads the recorded input, not the loaded sample
 
     int delaySamples = 0;   // samples remaining before this grain starts sounding
     int ageSamples = 0;     // samples since it started sounding (0 while delaySamples > 0)
