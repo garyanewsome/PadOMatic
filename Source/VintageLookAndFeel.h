@@ -56,7 +56,7 @@ public:
         if (on && button.isEnabled())
             for (int i = 3; i > 0; --i)
             {
-                g.setColour (amber.withAlpha (0.10f));
+                g.setColour (amber.withAlpha (0.07f));
                 g.fillRoundedRectangle (bezel.expanded ((float) i * 1.3f), 8.0f);
             }
 
@@ -66,11 +66,25 @@ public:
 
         // The cap sinks a little while held, and stays in while on.
         const auto cap = bezel.reduced (3.0f).translated (0.0f, down ? 1.0f : on ? 0.5f : 0.0f);
-        const auto top    = juce::Colour (on ? 0xffffd48a : 0xff5a4332);
-        const auto bottom = juce::Colour (on ? 0xffd0791a : 0xff2c1f17);
-        g.setGradientFill ({ top.withAlpha (alpha), 0.0f, cap.getY(),
-                             bottom.withAlpha (alpha), 0.0f, cap.getBottom(), false });
-        g.fillRoundedRectangle (cap, 4.0f);
+        if (on)
+        {
+            // A lamp behind a frosted cap: brightest in the middle, deeper
+            // amber toward the edges.
+            const auto middle = cap.getCentre();
+            juce::ColourGradient lamp (juce::Colour (0xfff2c878).withAlpha (alpha), middle.x, middle.y,
+                                       juce::Colour (0xff9e540f).withAlpha (alpha),
+                                       middle.x + cap.getWidth() * 0.5f, middle.y, true);
+            g.setGradientFill (lamp);
+            g.fillRoundedRectangle (cap, 4.0f);
+            g.setColour (juce::Colour (0xff7a420c).withAlpha (0.35f * alpha));
+            g.drawRoundedRectangle (cap.reduced (0.5f), 4.0f, 1.0f);
+        }
+        else
+        {
+            g.setGradientFill ({ juce::Colour (0xff5a4332).withAlpha (alpha), 0.0f, cap.getY(),
+                                 juce::Colour (0xff2c1f17).withAlpha (alpha), 0.0f, cap.getBottom(), false });
+            g.fillRoundedRectangle (cap, 4.0f);
+        }
 
         if (highlighted && button.isEnabled())
         {
