@@ -43,8 +43,8 @@ public:
 
         // The slot, in a chrome bezel.
         const auto bezel = area.reduced (step * 0.12f, 1.0f);
-        g.setGradientFill ({ juce::Colour (0xffded6b6), 0.0f, bezel.getY(),
-                             juce::Colour (0xff736c55), 0.0f, bezel.getBottom(), false });
+        g.setGradientFill ({ juce::Colour (0xffe1d5a8), 0.0f, bezel.getY(),
+                             juce::Colour (0xff736a4c), 0.0f, bezel.getBottom(), false });
         g.fillRoundedRectangle (bezel, 5.0f);
         const auto slot = bezel.reduced (3.0f);
         g.setGradientFill ({ juce::Colours::black, 0.0f, slot.getY(),
@@ -57,8 +57,8 @@ public:
                                                     travel, slot.getHeight()).reduced (1.5f, 0.5f);
         g.setColour (juce::Colours::black.withAlpha (0.6f));
         g.fillRoundedRectangle (handle.translated (0.0f, 1.5f), 3.0f);
-        g.setGradientFill ({ juce::Colour (0xffece3c2), 0.0f, handle.getY(),
-                             juce::Colour (0xff877f62), 0.0f, handle.getBottom(), false });
+        g.setGradientFill ({ juce::Colour (0xffefe2b6), 0.0f, handle.getY(),
+                             juce::Colour (0xff877c58), 0.0f, handle.getBottom(), false });
         g.fillRoundedRectangle (handle, 3.0f);
 
         for (int i = -2; i <= 2; ++i)

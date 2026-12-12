@@ -60,8 +60,8 @@ public:
                 g.fillRoundedRectangle (bezel.expanded ((float) i * 1.3f), 8.0f);
             }
 
-        g.setGradientFill ({ juce::Colour (0xffe6e4de).withAlpha (alpha), 0.0f, bezel.getY(),
-                             juce::Colour (0xff6f6b64).withAlpha (alpha), 0.0f, bezel.getBottom(), false });
+        g.setGradientFill ({ juce::Colour (0xffe1d6aa).withAlpha (alpha), 0.0f, bezel.getY(),
+                             juce::Colour (0xff6f664a).withAlpha (alpha), 0.0f, bezel.getBottom(), false });
         g.fillRoundedRectangle (bezel, 6.0f);
 
         // The cap sinks a little while held, and stays in while on.
