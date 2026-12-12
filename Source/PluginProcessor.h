@@ -61,6 +61,7 @@ public:
 
     static constexpr const char* sampleFileExtensions = "wav;aif;aiff;flac";
 
+    double getTrackingLatencySeconds() const   { return cloud.getTrackingLatencySeconds(); }
     juce::String getLoadedSampleName() const   { const juce::ScopedLock lock (sampleLock); return loadedSampleName; }
     juce::String getLastErrorMessage() const   { const juce::ScopedLock lock (sampleLock); return lastErrorMessage; }
 
