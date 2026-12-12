@@ -67,10 +67,14 @@ PadOMaticAudioProcessorEditor::PadOMaticAudioProcessorEditor (PadOMaticAudioProc
         };
     }
 
-    const char* expressionTip = "The Expression wheel. Drag it here, or move a MIDI mod wheel or expression pedal "
+    const char* expressionTip = "The Expression wheel. Drag it up and down here, or move a MIDI mod wheel or expression pedal "
                                 "if your host sends MIDI to this plugin, or automate it from the host. "
                                 "Knobs with a lit lamp in the middle move with it.";
-    expressionKnob.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    // A ribbed roller, like the wheel on a synth: drag it up and down.
+    expressionKnob.slider.setSliderStyle (juce::Slider::LinearVertical);
+    expressionKnob.slider.setSliderSnapsToMousePosition (false);
+    expressionKnob.slider.setMouseDragSensitivity (110);
+    expressionKnob.slider.getProperties().set (VintageLookAndFeel::wheelProperty, true);
     expressionKnob.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 18);
     expressionKnob.slider.setTooltip (expressionTip);
     expressionKnob.label.setText ("Expression", juce::dontSendNotification);
