@@ -49,6 +49,69 @@ public:
     // property is true while the lamp is lit.
     static inline const juce::Identifier lampProperty { "padomaticLamp" };
 
+    // A slider with this property is drawn as a ribbed roller wheel.
+    static inline const juce::Identifier wheelProperty { "padomaticWheel" };
+
+    void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos,
+                           float minPos, float maxPos, juce::Slider::SliderStyle style, juce::Slider& slider) override
+    {
+        if (! slider.getProperties().contains (wheelProperty))
+        {
+            juce::LookAndFeel_V4::drawLinearSlider (g, x, y, width, height, sliderPos, minPos, maxPos, style, slider);
+            return;
+        }
+
+        const auto area = juce::Rectangle<float> ((float) x, (float) y, (float) width, (float) height)
+                              .withSizeKeepingCentre (juce::jmin (36.0f, (float) width), (float) height - 4.0f);
+        const float alpha = slider.isEnabled() ? 1.0f : 0.4f;
+
+        // Set into a slot in the panel.
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.fillRoundedRectangle (area.expanded (3.0f), 7.0f);
+
+        // The roller, shaded like a cylinder seen from the side.
+        g.setGradientFill ({ juce::Colour (0xff0d0a08), area.getX(), 0.0f, juce::Colour (0xff0d0a08), area.getRight(), 0.0f, false });
+        g.fillRoundedRectangle (area, 5.0f);
+        juce::ColourGradient shade (juce::Colour (0xff5b4f45).withAlpha (alpha), area.getCentreX() - area.getWidth() * 0.12f, 0.0f,
+                                    juce::Colour (0xff0d0a08).withAlpha (alpha), area.getRight(), 0.0f, false);
+        shade.addColour (0.55, juce::Colour (0xff2a231e).withAlpha (alpha));
+        g.setGradientFill (shade);
+        g.fillRoundedRectangle (area.reduced (1.5f, 0.0f), 5.0f);
+
+        // Ribs turn around the roller as it moves.
+        const float turn = (float) slider.valueToProportionOfLength (slider.getValue()) * juce::MathConstants<float>::twoPi * 1.25f;
+        const float roller = area.getHeight() * 0.5f - 4.0f;
+        constexpr int ribs = 18;
+        for (int i = 0; i < ribs; ++i)
+        {
+            const float angle = (float) i / (float) ribs * juce::MathConstants<float>::twoPi + turn;
+            const float facing = std::cos (angle);
+            if (facing <= 0.05f)
+                continue;
+
+            const float ribY = area.getCentreY() + roller * std::sin (angle);
+            g.setColour (cream.withAlpha (0.10f + 0.40f * facing * alpha));
+            g.drawLine (area.getX() + 4.0f, ribY, area.getRight() - 4.0f, ribY, 1.0f + 1.4f * facing);
+            g.setColour (juce::Colours::black.withAlpha (0.5f * facing));
+            g.drawLine (area.getX() + 4.0f, ribY + 1.6f * facing, area.getRight() - 4.0f, ribY + 1.6f * facing, 1.0f);
+        }
+
+        // A glint down the length of the roller.
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.fillRoundedRectangle (area.getX() + area.getWidth() * 0.28f, area.getY() + 4.0f, 3.0f, area.getHeight() - 8.0f, 1.5f);
+
+        // A little shaded top and bottom, as the roller turns away.
+        for (const bool top : { true, false })
+        {
+            const float edge = top ? area.getY() : area.getBottom();
+            const float fade = area.getHeight() * 0.18f;
+            juce::ColourGradient dim (juce::Colours::black.withAlpha (0.55f), 0.0f, edge,
+                                      juce::Colours::transparentBlack, 0.0f, top ? edge + fade : edge - fade, false);
+            g.setGradientFill (dim);
+            g.fillRoundedRectangle (area.getX(), top ? edge : edge - fade, area.getWidth(), fade, 5.0f);
+        }
+    }
+
     // A jewel in the cap: dark glass when off, a warm glow when on.
     static void drawLamp (juce::Graphics& g, juce::Point<float> centre, float radius, bool on)
     {
