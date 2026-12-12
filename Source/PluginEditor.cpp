@@ -130,13 +130,13 @@ void PadOMaticAudioProcessorEditor::paint (juce::Graphics& g)
     g.drawFittedText ("Pad-O-Matic", getLocalBounds().removeFromTop (36), juce::Justification::centred, 1);
 }
 
-// Brushed aluminium, screwed on at the corners.
+// Brushed aluminium gone a little yellow with age, screwed on at the corners.
 void PadOMaticAudioProcessorEditor::paintFaceplate (juce::Graphics& g, juce::Rectangle<float> plate)
 {
     g.setColour (juce::Colours::black.withAlpha (0.45f));
     g.fillRoundedRectangle (plate.translated (0.0f, 2.0f), 6.0f);
-    g.setGradientFill ({ juce::Colour (0xffdbd9d2), 0.0f, plate.getY(),
-                         juce::Colour (0xffa9a69e), 0.0f, plate.getBottom(), false });
+    g.setGradientFill ({ juce::Colour (0xffddd4b2), 0.0f, plate.getY(),
+                         juce::Colour (0xffa69d7c), 0.0f, plate.getBottom(), false });
     g.fillRoundedRectangle (plate, 6.0f);
 
     // The same grain on every repaint.
@@ -150,7 +150,7 @@ void PadOMaticAudioProcessorEditor::paintFaceplate (juce::Graphics& g, juce::Rec
     for (const float x : { plate.getX() + 10.0f, plate.getRight() - 10.0f })
         for (const float y : { plate.getY() + 10.0f, plate.getBottom() - 10.0f })
         {
-            g.setColour (juce::Colour (0xff6d6a64));
+            g.setColour (juce::Colour (0xff6b6650));
             g.fillEllipse (juce::Rectangle<float> (8.0f, 8.0f).withCentre ({ x, y }));
             g.setColour (juce::Colour (0xff2e2b27));
             g.drawLine (x - 2.5f, y + 2.5f, x + 2.5f, y - 2.5f, 1.2f);
