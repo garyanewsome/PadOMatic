@@ -44,6 +44,7 @@ private:
     // Declared before the controls, so it outlives them.
     VintageLookAndFeel lookAndFeel;
 
+    juce::String lastLagText;
     juce::ComboBox instrumentModeBox;
     juce::Label instrumentModeLabel { {}, "Instrument" };
 

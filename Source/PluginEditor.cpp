@@ -234,6 +234,15 @@ void PadOMaticAudioProcessorEditor::resized()
 
 void PadOMaticAudioProcessorEditor::timerCallback()
 {
+    // The pitch read takes about one analysis window, longer for bass.
+    const auto lag = juce::String (juce::roundToInt (audioProcessor.getTrackingLatencySeconds() * 1000.0));
+    if (lag != lastLagText)
+    {
+        lastLagText = lag;
+        instrumentModeBox.setTooltip ("What you're playing. Bass listens for lower notes, so the cloud takes a little longer to find the pitch. Right now it follows a new note after about " + lag + " ms.");
+        instrumentModeLabel.setTooltip (instrumentModeBox.getTooltip());
+    }
+
     auto name = audioProcessor.getLoadedSampleName();
     if (sampleNameLabel.getText() != name)
         sampleNameLabel.setText (name, juce::dontSendNotification);

@@ -96,6 +96,43 @@ public:
             expectWithinAbsoluteError (cloud.getHeldPitchHz(), 329.63, 3.0);
         }
 
+        beginTest ("A new note glides in and a bend slides the pitch");
+        {
+            CloudEngine cloud;
+            prepare (cloud);   // the loaded sample is 220 Hz
+            run (cloud, params, 1.0, 220.0, 0.3f);
+            expectWithinAbsoluteError (cloud.getPlayedRatio(), 1.0, 0.02);
+
+            // A semitone-and-a-half bend, one block at a time.
+            std::vector<float> in (512), left (512), right (512);
+            double phase = 0.0, lastRatio = cloud.getPlayedRatio(), middleRatio = 0.0;
+            for (int block = 0; block < 200; ++block)
+            {
+                const double hz = 220.0 * std::pow (2.0, (block / 200.0) * (1.5 / 12.0));
+                for (auto& x : in)
+                {
+                    phase += juce::MathConstants<double>::twoPi * hz / sampleRate;
+                    x = 0.3f * (float) std::sin (phase);
+                }
+                cloud.process (in.data(), left.data(), right.data(), 512, params, rng);
+                lastRatio = cloud.getPlayedRatio();
+                if (block == 100)
+                    middleRatio = lastRatio;
+            }
+            expectGreaterThan (middleRatio, 1.003);   // already on its way
+            expectLessThan (middleRatio, lastRatio);
+            expectWithinAbsoluteError (lastRatio, std::pow (2.0, 1.5 / 12.0), 0.03);
+        }
+
+        beginTest ("Tracking latency is longer for bass");
+        {
+            CloudEngine guitar, bass;
+            guitar.prepare (sampleRate, InstrumentProfile::guitar(), 512);
+            bass.prepare (sampleRate, InstrumentProfile::bass(), 512);
+            expectWithinAbsoluteError (guitar.getTrackingLatencySeconds(), 0.037, 0.005);
+            expectGreaterThan (bass.getTrackingLatencySeconds(), 2.0 * guitar.getTrackingLatencySeconds());
+        }
+
         beginTest ("Live grains are made of what was played, and carry on after it");
         {
             auto live = params;

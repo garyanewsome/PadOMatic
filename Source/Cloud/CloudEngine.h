@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -46,6 +48,7 @@ public:
         inputEnvelope = 0.0f;
         level = 0.0f;
         ratio = 1.0;
+        glidedRatio = 1.0;
         lastReadHz = -1.0;
         heldHz = -1.0;
     }
@@ -58,6 +61,7 @@ public:
         window.assign ((size_t) windowSize, 0.0f);
         historyPos = 0;
         samplesSinceRead = 0;
+        trackingLatency.store ((double) windowSize / sampleRate);
     }
 
     void setSource (std::shared_ptr<const juce::AudioBuffer<float>> sample, double rootHz)
@@ -67,6 +71,11 @@ public:
 
     float getLevel() const        { return level; }
     double getHeldPitchHz() const { return heldHz; }
+    double getPlayedRatio() const { return glidedRatio; }
+
+    // How long after a note starts the pitch read is settled: one analysis
+    // window. Bass needs a longer window, so it is later.
+    double getTrackingLatencySeconds() const { return trackingLatency.load(); }
 
     // Writes (does not add) the wet signal for numSamples of mono input.
     void process (const float* input, float* wetLeft, float* wetRight, int numSamples,
@@ -132,8 +141,9 @@ private:
         std::fill (busRight.begin(), busRight.begin() + numSamples, 0.0f);
 
         grains.setParameters (params.grain);
+        glideTowardsPitch (numSamples);
         grains.process (busLeft.data(), busRight.data(), numSamples,
-                        params.followPitch ? ratio : 1.0, audible, rng);
+                        params.followPitch ? glidedRatio : 1.0, audible, rng);
 
         const float cutoff = 400.0f * std::pow (40.0f, params.tone);   // 400 Hz to 16 kHz
         const float smoothing = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * cutoff / (float) sampleRate);
@@ -200,6 +210,22 @@ private:
         lastReadHz = hz;
     }
 
+    // Eases the playback speed towards the tracked note, so a bend or vibrato
+    // slides the pitch and a new note glides in rather than stepping. A jump
+    // of half an octave or more (the fold wrapping round) is taken at once.
+    void glideTowardsPitch (int numSamples)
+    {
+        const double distance = std::log2 (ratio / glidedRatio);
+        if (std::abs (distance) >= 0.5)
+        {
+            glidedRatio = ratio;
+            return;
+        }
+
+        const double step = 1.0 - std::exp (-(double) numSamples / (0.03 * sampleRate));
+        glidedRatio *= std::pow (2.0, distance * step);
+    }
+
     // Playback speed that puts the sample in the played note, in whichever
     // octave is closest to its own, so it never turns into a chipmunk.
     static double foldedRatio (double noteHz, double rootHz)
@@ -226,6 +252,8 @@ private:
     float inputEnvelope = 0.0f;
     float level = 0.0f;
     double ratio = 1.0;
+    double glidedRatio = 1.0;
+    std::atomic<double> trackingLatency { 0.0 };
     double lastReadHz = -1.0;
     double heldHz = -1.0;
 };
