@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <vector>
@@ -30,7 +31,7 @@ public:
     bool hasEditor() const override { return true; }
 
     const juce::String getName() const override { return "Pad-O-Matic"; }
-    bool acceptsMidi() const override { return false; }
+    bool acceptsMidi() const override { return true; }   // mod wheel / expression pedal
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override;
@@ -67,9 +68,35 @@ public:
     int getSampleLength() const                { return std::atomic_load (&currentSample)->getNumSamples(); }
     double getSampleRootFrequencyHz() const    { return currentSampleRootFrequencyHz.load(); }
 
+    // The knobs the Expression wheel can move. Each has a lamp parameter
+    // (its id plus "Wheel"); when lit, the wheel sweeps the knob from the
+    // value it is set to up to its maximum.
+    static constexpr std::array<const char*, 13> wheelKnobIds {
+        "density", "grainSizeMs", "position", "scatter", "pitchJitterCents", "shimmer", "sustain",
+        "blend", "sub", "tone", "space", "dryWet", "outputGain" };
+
+    static juce::String wheelLampId (const juce::String& knobId) { return knobId + "Wheel"; }
+
+    // What a knob is doing right now, with the wheel's help.
+    float getEffectiveValue (const juce::String& knobId) const;
+
     juce::AudioProcessorValueTreeState apvts;
 
 private:
+    enum Knob { Density, GrainSize, Position, Scatter, Detune, Shimmer, Sustain,
+                Blend, Sub, Tone, Space, DryWet, Output };
+
+    struct Moveable
+    {
+        std::atomic<float>* value = nullptr;
+        std::atomic<float>* lamp = nullptr;
+        juce::NormalisableRange<float> range;
+    };
+
+    float effective (Knob knob) const;
+    void followMidiWheel (const juce::MidiBuffer& midi);
+    void moveWheelTowardsTarget (int numSamples);
+
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
     void loadDefaultPadSample();
@@ -107,23 +134,16 @@ private:
 
     juce::Random rng;
 
+    std::array<Moveable, 13> moveable;
+    juce::RangedAudioParameter* expressionParameter = nullptr;
+    std::atomic<float>* expressionParam = nullptr;
+    float wheel = 0.0f;   // the expression value, eased so it never steps
+
     std::atomic<float>* instrumentModeParam = nullptr;
-    std::atomic<float>* densityParam = nullptr;
-    std::atomic<float>* grainSizeMsParam = nullptr;
-    std::atomic<float>* positionParam = nullptr;
-    std::atomic<float>* scatterParam = nullptr;
-    std::atomic<float>* pitchJitterCentsParam = nullptr;
-    std::atomic<float>* shimmerParam = nullptr;
     std::atomic<float>* sustainParam = nullptr;
-    std::atomic<float>* spaceParam = nullptr;
-    std::atomic<float>* toneParam = nullptr;
-    std::atomic<float>* subParam = nullptr;
     std::atomic<float>* modeParam = nullptr;
-    std::atomic<float>* blendParam = nullptr;
     std::atomic<float>* freezeParam = nullptr;
     std::atomic<float>* followPitchParam = nullptr;
-    std::atomic<float>* dryWetParam = nullptr;
-    std::atomic<float>* outputGainParam = nullptr;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PadOMaticAudioProcessor)
 };

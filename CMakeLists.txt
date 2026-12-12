@@ -44,7 +44,7 @@ juce_add_plugin(PadOMaticPlugin
     PLUGIN_CODE Grds
     FORMATS VST3 AU Standalone
     IS_SYNTH FALSE
-    NEEDS_MIDI_INPUT FALSE
+    NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
     VST3_CATEGORIES "Fx"
     AU_MAIN_TYPE "kAudioUnitType_Effect"
@@ -90,6 +90,8 @@ add_executable(PadOMaticTests
     Tests/GrainEngineTests.cpp
     Tests/CloudEngineTests.cpp
     Tests/SampleLoadingTests.cpp
+    Tests/ExpressionTests.cpp
+    Tests/EditorLampTests.cpp
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
 )

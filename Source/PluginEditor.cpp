@@ -43,13 +43,42 @@ PadOMaticAudioProcessorEditor::PadOMaticAudioProcessorEditor (PadOMaticAudioProc
         addAndMakeVisible (knob.slider);
 
         knob.label.setText (controls[i].name, juce::dontSendNotification);
-        knob.label.setTooltip (controls[i].tip);
-        knob.slider.setTooltip (controls[i].tip);
+        const juce::String tip = juce::String (controls[i].tip)
+                                 + " Click the knob to light its lamp: the Expression wheel then moves it, from your setting up to its maximum.";
+        knob.label.setTooltip (tip);
+        knob.slider.setTooltip (tip);
         knob.label.setJustificationType (juce::Justification::centred);
         addAndMakeVisible (knob.label);
 
         knob.attachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, controls[i].id, knob.slider);
+
+        // The lamp in the knob's centre, saved with the session.
+        auto* lampParameter = audioProcessor.apvts.getParameter (PadOMaticAudioProcessor::wheelLampId (controls[i].id));
+        auto* slider = &knob.slider;
+        knob.lampAttachment = std::make_unique<juce::ParameterAttachment> (*lampParameter, [slider] (float lit)
+        {
+            slider->getProperties().set (VintageLookAndFeel::lampProperty, lit > 0.5f);
+            slider->repaint();
+        });
+        knob.lampAttachment->sendInitialUpdate();
+        knob.slider.onClick = [attachment = knob.lampAttachment.get(), lampParameter]
+        {
+            attachment->setValueAsCompleteGesture (lampParameter->getValue() > 0.5f ? 0.0f : 1.0f);
+        };
     }
+
+    const char* expressionTip = "The Expression wheel. Drag it here, or move a MIDI mod wheel or expression pedal "
+                                "if your host sends MIDI to this plugin, or automate it from the host. "
+                                "Knobs with a lit lamp in the middle move with it.";
+    expressionKnob.slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+    expressionKnob.slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 18);
+    expressionKnob.slider.setTooltip (expressionTip);
+    expressionKnob.label.setText ("Expression", juce::dontSendNotification);
+    expressionKnob.label.setTooltip (expressionTip);
+    expressionKnob.label.setJustificationType (juce::Justification::centred);
+    expressionKnob.attachment = std::make_unique<SliderAttachment> (audioProcessor.apvts, "expression", expressionKnob.slider);
+    addAndMakeVisible (expressionKnob.slider);
+    addAndMakeVisible (expressionKnob.label);
 
     addAndMakeVisible (freezeButton);
     addAndMakeVisible (followPitchButton);
@@ -191,11 +220,9 @@ void PadOMaticAudioProcessorEditor::resized()
         for (int column = 0; column < knobsPerRow; ++column)
         {
             const auto index = (size_t) (row * knobsPerRow + column);
-            if (index >= knobs.size())
-                break;
-
-            auto& knob = knobs[index];
-            knob.label.setBounds (labels.removeFromLeft (width));
+            auto& knob = index < knobs.size() ? knobs[index] : expressionKnob;
+            const auto labelArea = labels.removeFromLeft (width);
+            knob.label.setBounds (labelArea);
             knob.slider.setBounds (strip.removeFromLeft (width).reduced (8));
         }
     }

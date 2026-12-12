@@ -20,22 +20,23 @@ PadOMaticAudioProcessor::PadOMaticAudioProcessor()
     formatManager.registerBasicFormats();
 
     instrumentModeParam = apvts.getRawParameterValue ("instrumentMode");
-    densityParam = apvts.getRawParameterValue ("density");
-    grainSizeMsParam = apvts.getRawParameterValue ("grainSizeMs");
-    positionParam = apvts.getRawParameterValue ("position");
-    scatterParam = apvts.getRawParameterValue ("scatter");
-    pitchJitterCentsParam = apvts.getRawParameterValue ("pitchJitterCents");
-    shimmerParam = apvts.getRawParameterValue ("shimmer");
     sustainParam = apvts.getRawParameterValue ("sustain");
-    spaceParam = apvts.getRawParameterValue ("space");
-    toneParam = apvts.getRawParameterValue ("tone");
-    subParam = apvts.getRawParameterValue ("sub");
     modeParam = apvts.getRawParameterValue ("mode");
-    blendParam = apvts.getRawParameterValue ("blend");
     freezeParam = apvts.getRawParameterValue ("freeze");
     followPitchParam = apvts.getRawParameterValue ("followPitch");
-    dryWetParam = apvts.getRawParameterValue ("dryWet");
-    outputGainParam = apvts.getRawParameterValue ("outputGain");
+
+    for (size_t i = 0; i < moveable.size(); ++i)
+    {
+        const juce::String id (wheelKnobIds[i]);
+        auto* parameter = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter (id));
+        jassert (parameter != nullptr);
+        moveable[i].range = parameter->getNormalisableRange();
+        moveable[i].value = apvts.getRawParameterValue (id);
+        moveable[i].lamp = apvts.getRawParameterValue (wheelLampId (id));
+    }
+
+    expressionParameter = dynamic_cast<juce::RangedAudioParameter*> (apvts.getParameter ("expression"));
+    expressionParam = apvts.getRawParameterValue ("expression");
 
     loadDefaultPadSample();
 }
@@ -101,6 +102,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout PadOMaticAudioProcessor::cre
     params.push_back (std::make_unique<juce::AudioParameterBool> ("freeze", "Freeze", false));
     params.push_back (std::make_unique<juce::AudioParameterBool> ("followPitch", "Follow Pitch", true));
 
+    // The Expression wheel, and a lamp per knob for what it moves. The lamps
+    // are panel settings, not things to automate.
+    addFloat ("expression", "Expression", Range (0.0f, 1.0f, 0.001f), 0.0f, percent, asPercent);
+    for (const char* id : wheelKnobIds)
+        params.push_back (std::make_unique<juce::AudioParameterBool> (
+            juce::ParameterID { wheelLampId (id), 1 }, juce::String (id) + " on Expression", false,
+            juce::AudioParameterBoolAttributes().withAutomatable (false)));
+
     return { params.begin(), params.end() };
 }
 
@@ -146,22 +155,66 @@ void PadOMaticAudioProcessor::applyProfileIfChanged()
     cloud.setProfile (currentProfile());
 }
 
+float PadOMaticAudioProcessor::effective (Knob knob) const
+{
+    const auto& m = moveable[(size_t) knob];
+    const float base = m.value->load();
+
+    if (wheel <= 0.0f || m.lamp->load() < 0.5f)
+        return base;
+
+    // Up the knob's own travel, so a curved knob (Sustain) feels even.
+    const float position = m.range.convertTo0to1 (base);
+    return m.range.convertFrom0to1 (position + wheel * (1.0f - position));
+}
+
+float PadOMaticAudioProcessor::getEffectiveValue (const juce::String& knobId) const
+{
+    for (size_t i = 0; i < wheelKnobIds.size(); ++i)
+        if (knobId == wheelKnobIds[i])
+            return effective ((Knob) i);
+
+    return 0.0f;
+}
+
+// A mod wheel (CC1) or expression pedal (CC11) moves the Expression knob, so
+// the panel shows it and the host sees it.
+void PadOMaticAudioProcessor::followMidiWheel (const juce::MidiBuffer& midi)
+{
+    for (const auto metadata : midi)
+    {
+        const auto message = metadata.getMessage();
+        if (message.isController() && (message.getControllerNumber() == 1 || message.getControllerNumber() == 11))
+            expressionParameter->setValueNotifyingHost ((float) message.getControllerValue() / 127.0f);
+    }
+}
+
+void PadOMaticAudioProcessor::moveWheelTowardsTarget (int numSamples)
+{
+    const float target = expressionParam->load();
+    const float step = 1.0f - std::exp (-(float) numSamples / (0.03f * (float) currentSampleRate));
+    wheel += step * (target - wheel);
+
+    if (std::abs (target - wheel) < 0.0005f)
+        wheel = target;
+}
+
 CloudParams PadOMaticAudioProcessor::currentCloudParams() const
 {
     CloudParams p;
-    p.grain.density = densityParam->load();
-    p.grain.grainSizeMs = grainSizeMsParam->load();
-    p.grain.position = positionParam->load();
-    p.grain.scatter = scatterParam->load();
-    p.grain.pitchJitterCents = pitchJitterCentsParam->load();
-    p.grain.shimmer = shimmerParam->load();
-    p.sustainSeconds = sustainParam->load();
-    p.space = spaceParam->load();
-    p.tone = toneParam->load();
-    p.grain.sub = subParam->load();
+    p.grain.density = effective (Density);
+    p.grain.grainSizeMs = effective (GrainSize);
+    p.grain.position = effective (Position);
+    p.grain.scatter = effective (Scatter);
+    p.grain.pitchJitterCents = effective (Detune);
+    p.grain.shimmer = effective (Shimmer);
+    p.sustainSeconds = effective (Sustain);
+    p.space = effective (Space);
+    p.tone = effective (Tone);
+    p.grain.sub = effective (Sub);
     // Blend only counts in Mix mode.
     const int mode = (int) std::lround (modeParam->load());
-    p.grain.live = mode == 0 ? 0.0f : mode == 2 ? 1.0f : blendParam->load();
+    p.grain.live = mode == 0 ? 0.0f : mode == 2 ? 1.0f : effective (Blend);
     p.freeze = freezeParam->load() > 0.5f;
     p.followPitch = followPitchParam->load() > 0.5f;
     return p;
@@ -186,6 +239,7 @@ void PadOMaticAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
     }
 
     cloud.prepare (sampleRate, currentProfile(), samplesPerBlock);
+    wheel = expressionParam->load();
     lastAppliedInstrumentModeIndex = (int) std::lround (instrumentModeParam->load());
 
     monoScratch.assign ((size_t) samplesPerBlock, 0.0f);
@@ -208,7 +262,7 @@ bool PadOMaticAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts
     return true;
 }
 
-void PadOMaticAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void PadOMaticAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
 
@@ -217,6 +271,8 @@ void PadOMaticAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     const int numOutputChannels = getTotalNumOutputChannels();
 
     applyProfileIfChanged();
+    followMidiWheel (midi);
+    moveWheelTowardsTarget (numSamples);
 
     cloud.setSource (std::atomic_load (&currentSample), currentSampleRootFrequencyHz.load());
 
@@ -244,9 +300,9 @@ void PadOMaticAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
     if (numInputChannels == 1 && numOutputChannels > 1)
         buffer.copyFrom (1, 0, buffer, 0, 0, numSamples);
 
-    const float wetMix = dryWetParam->load();
+    const float wetMix = effective (DryWet);
     const float dryMix = 1.0f - wetMix;
-    const float gainLinear = juce::Decibels::decibelsToGain (outputGainParam->load());
+    const float gainLinear = juce::Decibels::decibelsToGain (effective (Output));
 
     if (numOutputChannels == 1)
         for (int i = 0; i < numSamples; ++i)
