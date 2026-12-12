@@ -9,6 +9,10 @@ carries on after the note.
   (transposed to your note), your own playing, or both (set with **Blend**).
 - **Sustain**, **Space**, **Shimmer**, **Sub** and **Tone** shape the pad.
 - **Freeze** holds the cloud so you can play over it.
+- **Expression** is a wheel you can drag, or move with a MIDI mod wheel (CC1)
+  or expression pedal (CC11) if your host sends MIDI to the plugin, or automate
+  from the host. Click a knob to light the lamp in its centre and the wheel
+  moves that knob, from where you set it up to its maximum.
 - Hover over any control for what it does.
 
 See [docs/SPEC.md](docs/SPEC.md) for the design notes.

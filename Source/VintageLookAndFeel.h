@@ -45,6 +45,33 @@ public:
         setColour (juce::TooltipWindow::outlineColourId, brass);
     }
 
+    // A slider with this property has a lamp in the middle of its cap: the
+    // property is true while the lamp is lit.
+    static inline const juce::Identifier lampProperty { "padomaticLamp" };
+
+    // A jewel in the cap: dark glass when off, a warm glow when on.
+    static void drawLamp (juce::Graphics& g, juce::Point<float> centre, float radius, bool on)
+    {
+        if (on)
+            for (int i = 3; i > 0; --i)
+            {
+                g.setColour (amber.withAlpha (0.12f));
+                g.fillEllipse (juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (centre).expanded ((float) i * radius * 0.28f));
+            }
+
+        const auto lamp = juce::Rectangle<float> (radius * 2.0f, radius * 2.0f).withCentre (centre);
+        g.setColour (brass.darker (0.5f));
+        g.fillEllipse (lamp.expanded (radius * 0.25f));
+
+        juce::ColourGradient glass (on ? juce::Colour (0xfff2c878) : juce::Colour (0xff4a382b), centre.x, centre.y,
+                                    on ? juce::Colour (0xff9e540f) : juce::Colour (0xff1c1410), centre.x + radius, centre.y, true);
+        g.setGradientFill (glass);
+        g.fillEllipse (lamp);
+
+        g.setColour (juce::Colours::white.withAlpha (0.16f));
+        g.fillEllipse (juce::Rectangle<float> (radius * 0.6f, radius * 0.4f).withCentre ({ centre.x - radius * 0.2f, centre.y - radius * 0.42f }));
+    }
+
     // Toggles are illuminated push buttons: a lamp behind the cap lights when on.
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& button,
                            bool highlighted, bool down) override
@@ -98,7 +125,7 @@ public:
     }
 
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float position,
-                           float startAngle, float endAngle, juce::Slider&) override
+                           float startAngle, float endAngle, juce::Slider& slider) override
     {
         const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat();
         const auto centre = bounds.getCentre();
@@ -142,9 +169,13 @@ public:
         g.setColour (juce::Colours::black.withAlpha (0.7f));
         g.drawEllipse (circle (cap), radius * 0.03f);
 
+        const bool hasLamp = slider.getProperties().contains (lampProperty);
+        if (hasLamp)
+            drawLamp (g, centre, cap * 0.30f, (bool) slider.getProperties()[lampProperty]);
+
         // Pointer.
         g.setColour (cream);
-        g.drawLine ({ centre.getPointOnCircumference (cap * 0.25f, angle),
+        g.drawLine ({ centre.getPointOnCircumference (cap * (hasLamp ? 0.5f : 0.25f), angle),
                       centre.getPointOnCircumference (skirt * 0.97f, angle) }, radius * 0.09f);
     }
 };

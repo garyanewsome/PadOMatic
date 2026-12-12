@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <functional>
 #include <memory>
 
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -50,11 +51,26 @@ private:
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
     using ComboBoxAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
 
+    // A knob you can also click, without moving it, to light its lamp.
+    struct ClickableKnob : juce::Slider
+    {
+        std::function<void()> onClick;
+
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            const bool clicked = ! e.mouseWasDraggedSinceMouseDown() && ! e.mods.isPopupMenu();
+            juce::Slider::mouseUp (e);
+            if (clicked && onClick != nullptr)
+                onClick();
+        }
+    };
+
     struct Knob
     {
-        juce::Slider slider;
+        ClickableKnob slider;
         juce::Label label;
         std::unique_ptr<SliderAttachment> attachment;
+        std::unique_ptr<juce::ParameterAttachment> lampAttachment;
     };
 
     void setUpModeSwitch();
@@ -63,6 +79,10 @@ private:
 
     static constexpr int knobsPerRow = 7;
     std::array<Knob, 2 * knobsPerRow - 1> knobs;
+
+    // The Expression wheel fills the last place on the panel. Each other knob
+    // has a lamp in its centre that says whether the wheel moves it.
+    Knob expressionKnob;
 
     juce::ToggleButton freezeButton { "Freeze" }, followPitchButton { "Follow Pitch" };
     std::unique_ptr<ButtonAttachment> freezeAttachment, followPitchAttachment;
